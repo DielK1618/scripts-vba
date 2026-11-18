@@ -1,6 +1,6 @@
 Attribute VB_Name = "am_Inspect"
 Option Explicit
-' 버전 : 2026-10-16 16:32 · 신규 - 외부 프로그램 창·요소 인식
+' 버전 : 2026-11-18 17:28 · 사용 프로시저·작성 예시 열 추가
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  am_Inspect                                             │
@@ -75,7 +75,7 @@ Private Const MAX_HIT_NODES       As Long = 5000   ' 커서 위치 요소 탐색
 ' 목적   : 바탕화면의 최상위 창 목록 반환
 ' 인수   : strKeyword - 창 이름 또는 프로세스 이름에 포함된 문자열로 필터 (생략 시 전체)
 ' 반환   : Variant - 2차원 배열 (1행 머리글) / 실패 시 Empty
-'          열: 이름, 프로세스, 프로세스ID, 클래스, 프레임워크, 창 핸들, 화면 위치, 실행 파일 경로
+'          열: 이름, 프로세스, 프로세스ID, 클래스, 프레임워크, 창 핸들, 화면 위치, 실행 파일 경로, 사용 프로시저, 작성 예시
 ' 예시   : arr = ListWindows("메신저")
 Public Function ListWindows(Optional ByVal strKeyword As String = "") As Variant
     Dim strErr As String
@@ -129,7 +129,7 @@ End Function
 '          blnRawView       - True=모든 요소 / False=컨트롤 요소만 (기본 True)
 ' 반환   : Variant - 2차원 배열 (1행 머리글) / 실패 시 Empty
 '          열: 깊이, 위치번호, 이름, 종류, AutomationId, 클래스, 프레임워크,
-'              지원 패턴, 값, 사용 가능, 화면 위치, 창 핸들
+'              지원 패턴, 값, 사용 가능, 화면 위치, 창 핸들, 사용 프로시저, 작성 예시
 ' 예시   : arr = GetElementTree("메신저", 8)
 Public Function GetElementTree(ByVal strWindowKeyword As String, _
                                Optional ByVal lngMaxDepth As Long = 10, _
@@ -258,10 +258,13 @@ Private Function prv_ListWindows(ByVal strKeyword As String, ByRef strErr As Str
     Dim objWalker As IUIAutomationTreeWalker
     Dim objWin    As IUIAutomationElement
     Dim dicProc   As Object
-    Dim colRows   As Collection
-    Dim strName   As String
-    Dim strProc   As String
-    Dim lngPid    As Long
+    Dim colRows    As Collection
+    Dim strName    As String
+    Dim strProc    As String
+    Dim strPath    As String
+    Dim strWinProc As String
+    Dim strWinEx   As String
+    Dim lngPid     As Long
 
     Set objUIA = New CUIAutomation
     Set objWalker = objUIA.ControlViewWalker
@@ -277,6 +280,8 @@ Private Function prv_ListWindows(ByVal strKeyword As String, ByRef strErr As Str
         If strKeyword = "" _
            Or InStr(1, strName, strKeyword, vbTextCompare) > 0 _
            Or InStr(1, strProc, strKeyword, vbTextCompare) > 0 Then
+            strPath = prv_Cell(prv_ProcPath(dicProc, lngPid))
+            prv_WindowHint strName, strPath, strWinProc, strWinEx
             colRows.Add Array(prv_Cell(strName), _
                               prv_Cell(strProc), _
                               lngPid, _
@@ -284,7 +289,9 @@ Private Function prv_ListWindows(ByVal strKeyword As String, ByRef strErr As Str
                               prv_Cell(prv_Text(objWin, PID_FRAMEWORKID)), _
                               prv_Handle(objWin), _
                               prv_Cell(prv_Rect(objWin)), _
-                              prv_Cell(prv_ProcPath(dicProc, lngPid)))
+                              strPath, _
+                              strWinProc, _
+                              strWinEx)
         End If
 
         Set objWin = prv_NextSibling(objWalker, objWin)
@@ -297,7 +304,7 @@ Private Function prv_ListWindows(ByVal strKeyword As String, ByRef strErr As Str
 
     prv_ListWindows = prv_ToArray(Array("이름", "프로세스", "프로세스ID", "클래스", _
                                         "프레임워크", "창 핸들", "화면 위치(좌,상,폭,높이)", _
-                                        "실행 파일 경로"), colRows)
+                                        "실행 파일 경로", "사용 프로시저", "작성 예시"), colRows)
     Exit Function
 
 ErrHandler:
@@ -340,7 +347,7 @@ Private Function prv_GetElementTree(ByVal strWindowKeyword As String, _
     strWinName = prv_Text(objWin, PID_NAME)
 
     Set colRows = New Collection
-    prv_Walk objWalker, objWin, 0, "1", lngMaxDepth, lngMaxRows, colRows
+    prv_Walk objWalker, objWin, 0, "1", lngMaxDepth, lngMaxRows, colRows, strWinName
 
     prv_GetElementTree = prv_ToArray(prv_ElementHeaders(), colRows)
     Exit Function
@@ -360,12 +367,13 @@ Private Function prv_GetElementAtCursor(ByVal lngDelaySec As Long, _
     Dim objWalker As IUIAutomationTreeWalker
     Dim objRoot   As IUIAutomationElement
     Dim objEl     As IUIAutomationElement
-    Dim colChain  As Collection
-    Dim colRows   As Collection
-    Dim udtPt     As POINTAPI
-    Dim hWnd      As LongPtr
-    Dim lngPid    As Long
-    Dim i         As Long
+    Dim colChain   As Collection
+    Dim colRows    As Collection
+    Dim udtPt      As POINTAPI
+    Dim hWnd       As LongPtr
+    Dim lngPid     As Long
+    Dim i          As Long
+    Dim strWinName As String
 
     If lngDelaySec > 0 Then Application.Wait Now + TimeSerial(0, 0, lngDelaySec)
 
@@ -413,9 +421,10 @@ Private Function prv_GetElementAtCursor(ByVal lngDelaySec As Long, _
         Set objEl = prv_Parent(objWalker, objEl)
     Loop
 
+    If colChain.Count > 0 Then strWinName = prv_Cell(prv_Text(colChain(1), PID_NAME))
     Set colRows = New Collection
     For i = 1 To colChain.Count
-        colRows.Add prv_ElementRow(colChain(i), i - 1, "")
+        colRows.Add prv_ElementRow(colChain(i), i - 1, "", strWinName)
     Next i
 
     prv_GetElementAtCursor = prv_ToArray(prv_ElementHeaders(), colRows)
@@ -434,20 +443,21 @@ Private Sub prv_Walk(ByVal objWalker As IUIAutomationTreeWalker, _
                      ByVal strPath As String, _
                      ByVal lngMaxDepth As Long, _
                      ByVal lngMaxRows As Long, _
-                     ByVal colRows As Collection)
+                     ByVal colRows As Collection, _
+                     ByVal strWinName As String)
 
     Dim objChild As IUIAutomationElement
     Dim lngIndex As Long
 
     If colRows.Count >= lngMaxRows Then Exit Sub
-    colRows.Add prv_ElementRow(objEl, lngDepth, strPath)
+    colRows.Add prv_ElementRow(objEl, lngDepth, strPath, strWinName)
     If lngDepth >= lngMaxDepth Then Exit Sub
 
     Set objChild = prv_FirstChild(objWalker, objEl)
     Do Until objChild Is Nothing
         lngIndex = lngIndex + 1
         prv_Walk objWalker, objChild, lngDepth + 1, strPath & "." & lngIndex, _
-                 lngMaxDepth, lngMaxRows, colRows
+                 lngMaxDepth, lngMaxRows, colRows, strWinName
         If colRows.Count >= lngMaxRows Then Exit Do
         Set objChild = prv_NextSibling(objWalker, objChild)
     Loop
@@ -500,32 +510,196 @@ End Function
 Private Function prv_ElementHeaders() As Variant
     prv_ElementHeaders = Array("깊이", "위치번호", "이름", "종류", "AutomationId", "클래스", _
                                "프레임워크", "지원 패턴", "값", "사용 가능", _
-                               "화면 위치(좌,상,폭,높이)", "창 핸들")
+                               "화면 위치(좌,상,폭,높이)", "창 핸들", _
+                               "사용 프로시저", "작성 예시")
 End Function
 
 ' 목적   : 요소 1개를 결과 행(1차원 배열)으로 변환 - 열 순서는 prv_ElementHeaders 와 동일
 Private Function prv_ElementRow(ByVal objEl As IUIAutomationElement, _
                                 ByVal lngDepth As Long, _
-                                ByVal strPath As String) As Variant
-    Dim strValue As String
+                                ByVal strPath As String, _
+                                Optional ByVal strWinName As String = "") As Variant
+    Dim strName     As String
+    Dim strType     As String
+    Dim strAutoId   As String
+    Dim strPatterns As String
+    Dim strValue    As String
+    Dim strProcOut  As String
+    Dim strExOut    As String
+
+    strName = prv_Cell(prv_Text(objEl, PID_NAME))
+    strType = prv_Cell(prv_TypeName(prv_Long(objEl, PID_CONTROLTYPE)))
+    strAutoId = prv_Cell(prv_Text(objEl, PID_AUTOMATIONID))
+    strPatterns = prv_Cell(prv_Patterns(objEl))
 
     ' 값은 Value 패턴 지원 + 비밀번호 칸이 아닐 때만 읽음
     If prv_Bool(objEl, PID_HAS_VALUE) And Not prv_Bool(objEl, PID_ISPASSWORD) Then
         strValue = prv_Text(objEl, PID_VALUE)
     End If
 
+    prv_ElementHint strWinName, lngDepth, strName, strType, strAutoId, strPatterns, strProcOut, strExOut
+
     prv_ElementRow = Array(lngDepth, _
                            prv_Cell(strPath), _
-                           prv_Cell(prv_Text(objEl, PID_NAME)), _
-                           prv_Cell(prv_TypeName(prv_Long(objEl, PID_CONTROLTYPE))), _
-                           prv_Cell(prv_Text(objEl, PID_AUTOMATIONID)), _
+                           strName, _
+                           strType, _
+                           strAutoId, _
                            prv_Cell(prv_Text(objEl, PID_CLASSNAME)), _
                            prv_Cell(prv_Text(objEl, PID_FRAMEWORKID)), _
-                           prv_Cell(prv_Patterns(objEl)), _
+                           strPatterns, _
                            prv_Cell(strValue), _
                            IIf(prv_Bool(objEl, PID_ISENABLED), "O", "X"), _
                            prv_Cell(prv_Rect(objEl)), _
-                           prv_Handle(objEl))
+                           prv_Handle(objEl), _
+                           strProcOut, _
+                           strExOut)
+End Function
+
+' 목적   : 창 목록 행의 사용 프로시저·작성 예시 생성
+Private Sub prv_WindowHint(ByVal strWinName As String, _
+                           ByVal strExePath As String, _
+                           ByRef strProcOut As String, _
+                           ByRef strExOut As String)
+    strProcOut = ""
+    strExOut = ""
+    strWinName = Trim(strWinName)
+    strExePath = Trim(strExePath)
+    If Len(strWinName) = 0 Then Exit Sub
+
+    If Len(strExePath) > 0 Then
+        strProcOut = "OpenAppWindow, IsWindowOpen"
+        strExOut = "OpenAppWindow(" & prv_Quote(strWinName) & ", " & prv_Quote(strExePath) & ")"
+    Else
+        strProcOut = "IsWindowOpen, ForceActivateWindow"
+        strExOut = "IsWindowOpen(" & prv_Quote(strWinName) & ")"
+    End If
+End Sub
+
+' 목적   : 요소 트리·커서 행의 사용 프로시저·작성 예시 생성
+Private Sub prv_ElementHint(ByVal strWinName As String, _
+                            ByVal lngDepth As Long, _
+                            ByVal strName As String, _
+                            ByVal strType As String, _
+                            ByVal strAutoId As String, _
+                            ByVal strPatterns As String, _
+                            ByRef strProcOut As String, _
+                            ByRef strExOut As String)
+    Dim strWin    As String
+    Dim strTarget As String
+    Dim blnInvoke As Boolean
+    Dim blnSelect As Boolean
+    Dim blnExpand As Boolean
+    Dim blnValue  As Boolean
+
+    strProcOut = ""
+    strExOut = ""
+
+    strWin = Trim(strWinName)
+    If Len(strWin) = 0 Then strWin = Trim(strName)
+
+    ' 최상위 창 행(깊이 0)
+    If lngDepth = 0 Or StrComp(strType, "Window", vbTextCompare) = 0 Then
+        If Len(strWin) > 0 Then
+            strProcOut = "IsWindowOpen, ForceActivateWindow"
+            strExOut = "IsWindowOpen(" & prv_Quote(strWin) & ")"
+        End If
+        Exit Sub
+    End If
+
+    ' 요소 식별 문자열 결정: 이름 우선(앞뒤 공백·뒤쪽 괄호 상태값 제거), 없으면 #AutomationId
+    strTarget = prv_CleanTargetName(strName)
+    If Len(strTarget) = 0 And Len(Trim(strAutoId)) > 0 Then
+        strTarget = "#" & Trim(strAutoId)
+    End If
+
+    blnInvoke = (InStr(1, strPatterns, "Invoke", vbTextCompare) > 0)
+    blnSelect = (InStr(1, strPatterns, "SelectionItem", vbTextCompare) > 0)
+    blnExpand = (InStr(1, strPatterns, "ExpandCollapse", vbTextCompare) > 0)
+    blnValue = (InStr(1, strPatterns, "Value", vbTextCompare) > 0)
+
+    ' 이름과 AutomationId 가 모두 없는 경우
+    If Len(strTarget) = 0 Then
+        If StrComp(strType, "Edit", vbTextCompare) = 0 Or (blnValue And StrComp(strType, "TitleBar", vbTextCompare) <> 0) Then
+            strProcOut = "SetValueByUIA (이름·ID 없음)"
+        ElseIf blnSelect Then
+            strProcOut = "SelectItemByUIA (이름·ID 없음)"
+        ElseIf blnInvoke Then
+            strProcOut = "InvokeByUIA (이름·ID 없음)"
+        ElseIf blnExpand Then
+            strProcOut = "ExpandItemByUIA (이름·ID 없음)"
+        End If
+        Exit Sub
+    End If
+
+    ' 1. 입력칸 (Edit 또는 Value 패턴 - 단 TitleBar 는 제외)
+    If StrComp(strType, "Edit", vbTextCompare) = 0 Or _
+       (blnValue And StrComp(strType, "TitleBar", vbTextCompare) <> 0) Then
+        strProcOut = "SetValueByUIA"
+        strExOut = "SetValueByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", ""입력값"")"
+        Exit Sub
+    End If
+
+    ' 2. 선택 + 펼침 동시 지원 (예: 트리 그룹)
+    If blnSelect And blnExpand Then
+        If StrComp(strType, "TreeItem", vbTextCompare) = 0 Or StrComp(strType, "ListItem", vbTextCompare) = 0 Then
+            strProcOut = "SelectItemByUIA, ExpandItemByUIA, ClickContextMenuByUIA"
+        Else
+            strProcOut = "SelectItemByUIA, ExpandItemByUIA"
+        End If
+        strExOut = "SelectItemByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", True, " & prv_Quote(strType) & ")"
+        Exit Sub
+    End If
+
+    ' 3. 항목·탭 선택 지원 (예: TabItem, TreeItem, ListItem)
+    If blnSelect Then
+        If StrComp(strType, "TreeItem", vbTextCompare) = 0 Or StrComp(strType, "ListItem", vbTextCompare) = 0 Then
+            strProcOut = "SelectItemByUIA, ClickContextMenuByUIA"
+        Else
+            strProcOut = "SelectItemByUIA"
+        End If
+        strExOut = "SelectItemByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", False, " & prv_Quote(strType) & ")"
+        Exit Sub
+    End If
+
+    ' 4. 버튼·메뉴 실행 지원 (Invoke)
+    If blnInvoke Then
+        strProcOut = "InvokeByUIA"
+        strExOut = "InvokeByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", " & prv_Quote(strType) & ")"
+        Exit Sub
+    End If
+
+    ' 5. 펼침/접기만 지원
+    If blnExpand Then
+        strProcOut = "ExpandItemByUIA"
+        strExOut = "ExpandItemByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", True, " & prv_Quote(strType) & ")"
+        Exit Sub
+    End If
+
+    ' 6. 패턴은 없지만 이름이 있는 텍스트 요소 (대기 확인용)
+    If StrComp(strType, "Text", vbTextCompare) = 0 Then
+        strProcOut = "WaitElementByUIA"
+        strExOut = "WaitElementByUIA(" & prv_Quote(strWin) & ", " & prv_Quote(strTarget) & ", 30)"
+    End If
+End Sub
+
+' 목적   : 요소 이름에서 앞뒤 공백 및 뒤쪽 가변 괄호(예: "TARGET (50/175)" → "TARGET") 제거
+Private Function prv_CleanTargetName(ByVal strRaw As String) As String
+    Dim lngPos As Long
+
+    strRaw = Trim(strRaw)
+    If Len(strRaw) = 0 Then Exit Function
+
+    If Right(strRaw, 1) = ")" Then
+        lngPos = InStrRev(strRaw, " (")
+        If lngPos > 1 Then strRaw = Trim(Left(strRaw, lngPos - 1))
+    End If
+
+    prv_CleanTargetName = strRaw
+End Function
+
+' 목적   : VBA 문자열 리터럴 형태로 감싸기 (내부 큰따옴표는 2개로 이스케이프)
+Private Function prv_Quote(ByVal strText As String) As String
+    prv_Quote = Chr(34) & Replace(strText, Chr(34), Chr(34) & Chr(34)) & Chr(34)
 End Function
 
 ' 목적   : 요소가 지원하는 제어 방식(패턴) 목록 - 이후 am_Automation 제어 함수 선택 기준
@@ -848,7 +1022,7 @@ Private Sub prv_WriteSheet(ByVal wb As Workbook, _
     ' 제목(A1)은 제외하고 표 범위 기준으로만 열 너비 맞춤
     ws.Range("A3").Resize(lngRows, lngCols).Columns.AutoFit
     For lngCol = 1 To lngCols
-        If ws.Columns(lngCol).ColumnWidth > 60 Then ws.Columns(lngCol).ColumnWidth = 60
+        If ws.Columns(lngCol).ColumnWidth > 75 Then ws.Columns(lngCol).ColumnWidth = 75
     Next lngCol
 
     wb.Activate
