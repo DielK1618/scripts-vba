@@ -1,6 +1,6 @@
 Attribute VB_Name = "ref_Automation"
 Option Explicit
-' 버전 : 2026-10-16 16:32 · am_Automation 신규 함수 래퍼 추가
+' 버전 : 2026-11-19 16:38 · UIA :선택(:selected) 주석 반영
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  ref_Automation                                          │
@@ -158,12 +158,13 @@ End Function
 
 ' 목적   : 항목을 찾아 선택한 뒤 우클릭 메뉴를 열고, 메뉴 항목을 이름으로 찾아 실행
 ' 인수   : strWindowName - 대상 창 이름 (부분 일치)
-'          strItemName   - 우클릭할 항목 이름 (SelectItemByUIA 와 같은 일치 규칙)
-'          strMenuName   - 실행할 메뉴 이름 (예: "친구추가")
+'          strItemName   - 우클릭할 항목 이름 (SelectItemByUIA 규칙 / ":선택" 또는 ":selected" 는 현재 선택·포커스된 항목)
+'          strMenuName   - 실행할 메뉴 이름 (예: "친구추가", "쪽지보내기")
 '          strType       - 항목 종류 제한 (예: "TreeItem" / 생략 시 전체)
 '          blnAllowMouse - 메시지로 메뉴가 안 열리면 실제 마우스 우클릭 허용 (기본 True)
 ' 반환   : Boolean - 메뉴 항목을 실행했는지 여부 (실패 단계는 직접 실행 창에 출력)
 ' 예시   : ClickContextMenuByUIA("WMC Messenger", "Target", "친구추가", "TreeItem")
+'          ClickContextMenuByUIA("WMC Messenger", ":선택", "쪽지보내기", "TreeItem")
 Public Function ClickContextMenuByUIA(ByVal strWindowName As String, _
                                       ByVal strItemName As String, _
                                       ByVal strMenuName As String, _
@@ -232,4 +233,21 @@ Public Function InvokeByUIA(ByVal strWindowName As String, _
                             ByVal strElement As String, _
                             Optional ByVal strType As String = "") As Boolean
     InvokeByUIA = Application.Run(REF & "InvokeByUIA", strWindowName, strElement, strType)
+End Function
+
+' 목적   : UI Automation 으로 요소를 찾아 화면 위치의 중심 좌표를 자동 계산해 마우스 좌클릭(또는 더블클릭)
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 요소 (이름 앞부분 일치 / * ? Like 패턴 / "#아이디" AutomationId / "@값" Value 속성 일치)
+'          strType        - 종류 제한 (예: "Edit", "Button" / 생략 시 전체)
+'          lngMatchIndex  - 같은 조건의 요소 중 몇 번째를 클릭할지 (1부터 시작, 기본 1)
+'          blnDoubleClick - True=더블클릭, False=단일 좌클릭 (기본 False)
+' 반환   : Boolean - 요소를 찾아 클릭했는지 여부
+' 예시   : ClickElementByUIA("친구찾기", "바로가기", "Edit")
+'          ClickElementByUIA("친구찾기", "@이동", "Edit", 1)
+Public Function ClickElementByUIA(ByVal strWindowName As String, _
+                                  ByVal strElement As String, _
+                                  Optional ByVal strType As String = "", _
+                                  Optional ByVal lngMatchIndex As Long = 1, _
+                                  Optional ByVal blnDoubleClick As Boolean = False) As Boolean
+    ClickElementByUIA = Application.Run(REF & "ClickElementByUIA", strWindowName, strElement, strType, lngMatchIndex, blnDoubleClick)
 End Function

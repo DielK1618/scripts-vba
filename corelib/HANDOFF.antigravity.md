@@ -27,3 +27,19 @@
 2. ⬜ CWB 직접 실행 창에서 `?DumpWindows`, `?DumpElementTree("WMC Messenger")`, `?DumpElementAtCursor(3)` 실행 및 `사용 프로시저`·`작성 예시` 열 검증
 3. ⬜ (선택) `WMC Messenger` 상단 메뉴 `[친구찾기]` 클릭 후 뜨는 팝업 창을 `DumpWindows`·`DumpElementTree`로 추가 분석해 `tpl_Messenger` 후속 단계 자동화 작성
 4. ⬜ 기존 규칙 문서 전환 미커밋 변경(`AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md` 등)은 해당 작업자가 이어서 일괄 커밋 정리
+
+## 2026-11-19 17:06 KST · antigravity · UIA 동적 좌표 클릭(ClickElementByUIA)·포커스 항목 탐색(:선택)·속도 최적화 및 마무리 · 완료
+
+**현재 상태**
+- ✅ 사용자 PC 실측·동작 확인 완료:
+  - `am_Inspect.bas` (`2026-11-18 17:28`): VBE 반영 후 `UI_트리`·`UI_커서` 14열(`사용 프로시저`, `작성 예시` 포함) 출력 정상 확인
+  - `친구찾기`(`frmFriendSearch`) ID 검색 흐름: `#tbFindID` 입력(`SetValueByUIA`), `#btnSearchID` 클릭(`InvokeByUIA`), 그리드 `[이동]` 셀 클릭(`ClickElementByUIA("친구찾기", "@이동", "Edit", 1)`) 확인
+  - `WMC Messenger` 포커스 대상 우클릭 메뉴: `ClickContextMenuByUIA("WMC Messenger", ":선택", "쪽지보내기", "TreeItem")` 실행 및 `컨텍스트 > 쪽지보내기` (`MenuItem`, `Invoke`) 정상 동작 확인
+  - `am_Automation.bas` (`2026-11-19 16:55`): A안 범용 속도 최적화(비메뉴 하위 트리 생략, `Timer` 기준 경과 시간 측정, 1차 대기 300ms, `ControlType` 우선 비교) 반영 후 사용자 PC에서 체감 속도 개선 확인 완료
+- ✅ 트러블슈팅 기록(`../TROUBLESHOOTING.antigravity.md`), 작업 로그(`LOG.antigravity.md`), 순수 이번 세션 변경 5개 파일 커밋·푸시 예정(기존 타 작업자 미커밋 변경 보존)
+- ℹ️ 참고: `corelib/INDEX.md`의 `am_Automation`·`ref_Automation` 버전 표와 `corelib/PROJECT_RULES.md` 12절(파일 저장 코드 인라인 출력 생략 및 링크 표 제공 원칙)은 파일 상 이미 갱신되어 있으나, 기존 타 작업자의 규칙 전환 변경과 섞여 있어 작업 트리에 그대로 보존함
+
+**다음 할 일**
+1. ⬜ (필요 시) `[쪽지보내기]` 클릭 후 열리는 **쪽지 작성 창**의 제목/내용 입력칸·보내기 버튼을 `DumpWindows`·`DumpElementTree`로 분석해 자동화 연결
+2. ⬜ (필요 시) 오늘 검증된 ID 검색 → `[이동]` → `:선택` → `쪽지보내기` 흐름(`OpenNoteByUserId`)을 `cwb/tpl_Messenger.bas` 정식 프로시저로 편입 여부 협의 후 반영
+3. ⬜ 기존 규칙 문서 전환 미커밋 변경(`AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` 등) 및 `DEVELOPMENT/workspace` 공통 규칙 변경(`WORKSPACE_RULES.md`, `DEVELOPMENT/WORKSPACE_RULES.md`, `DEVELOPMENT/workspace/LOG.antigravity.md`) 정리·커밋

@@ -1,6 +1,6 @@
 Attribute VB_Name = "am_Automation"
 Option Explicit
-' 버전 : 2026-10-16 16:32 · UIA 항목 선택·우클릭 메뉴·프로그램 실행·입력칸/버튼 함수 추가
+' 버전 : 2026-11-19 16:55 · 우클릭 메뉴·UIA 요소 탐색 범용 속도 최적화 (A안)
 
 ' +---------------------------------------------------------+
 ' |  am_Automation                                          |
@@ -87,6 +87,7 @@ Private Const UIA_MenuItemControlTypeId   As Long = 50011
 Private Const UIA_ValuePatternId          As Long = 10002
 Private Const UIA_BoundingRectanglePropertyId    As Long = 30001
 Private Const UIA_NativeWindowHandlePropertyId   As Long = 30020
+Private Const UIA_ValueValuePropertyId           As Long = 30045
 
 ' 버튼 탐색 결과 임시 저장 (prv_EnumChildProc 콜백 전용)
 Private m_hWndFound     As LongPtr
@@ -513,6 +514,78 @@ ErrHandler:
     InvokeByUIA = False
 End Function
 
+' 목적   : UI Automation 으로 요소를 찾아 화면 위치의 중심 좌표를 자동 계산해 마우스 좌클릭(또는 더블클릭)
+'          (Invoke 패턴을 지원하지 않는 그리드 내 버튼 셀·커스텀 컨트롤 클릭용, 커서는 원위치 복원)
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 요소 (이름 앞부분 일치 / * ? Like 패턴 / "#아이디" AutomationId / "@값" Value 속성 일치)
+'          strType        - 종류 제한 (예: "Edit", "Button", "DataItem" / 생략 시 전체)
+'          lngMatchIndex  - 같은 조건의 요소 중 몇 번째를 클릭할지 (1부터 시작, 기본 1)
+'          blnDoubleClick - True=더블클릭, False=단일 좌클릭 (기본 False)
+' 반환   : Boolean - 요소를 찾아 클릭했는지 여부
+' 예시   : ClickElementByUIA("친구찾기", "바로가기", "Edit")
+'          ClickElementByUIA("친구찾기", "@이동", "Edit", 1)
+Public Function ClickElementByUIA(ByVal strWindowName As String, _
+                                  ByVal strElement As String, _
+                                  Optional ByVal strType As String = "", _
+                                  Optional ByVal lngMatchIndex As Long = 1, _
+                                  Optional ByVal blnDoubleClick As Boolean = False) As Boolean
+    Const PROC As String = "am_Automation.ClickElementByUIA: "
+
+    On Error GoTo ErrHandler
+
+    Dim objWin   As IUIAutomationElement
+    Dim objEl    As IUIAutomationElement
+    Dim hWndMain As LongPtr
+    Dim lngX     As Long
+    Dim lngY     As Long
+    Dim udtOld   As POINTAPI
+    Dim blnMoved As Boolean
+
+    If lngMatchIndex < 1 Then lngMatchIndex = 1
+
+    Set objEl = prv_UIA_FindItem(strWindowName, strElement, strType, objWin, lngMatchIndex)
+    If objEl Is Nothing Then
+        Debug.Print PROC & "요소를 찾지 못함 - " & strWindowName & " / " & strElement & _
+                    IIf(Len(strType) > 0, " (" & strType & ")", "") & _
+                    IIf(lngMatchIndex > 1, " [" & lngMatchIndex & "번째]", "")
+        Exit Function
+    End If
+
+    prv_UIA_ScrollIntoView objEl
+
+    hWndMain = prv_UIA_Hwnd(objWin)
+    If hWndMain <> 0 Then
+        prv_ActivateHwnd hWndMain
+        Sleep 100
+    End If
+
+    If Not prv_UIA_Center(objEl, lngX, lngY) Then
+        Debug.Print PROC & "요소의 화면 위치를 얻지 못함 (화면 밖 또는 크기 0) - " & strElement
+        Exit Function
+    End If
+
+    GetCursorPos udtOld
+    blnMoved = True
+    SetCursorPos lngX, lngY
+    mouse_event MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0
+    mouse_event MOUSEEVENTF_LEFTUP, 0, 0, 0, 0
+    If blnDoubleClick Then
+        Sleep 80
+        mouse_event MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0
+        mouse_event MOUSEEVENTF_LEFTUP, 0, 0, 0, 0
+    End If
+    SetCursorPos udtOld.x, udtOld.y
+    blnMoved = False
+
+    ClickElementByUIA = True
+    Exit Function
+
+ErrHandler:
+    Debug.Print PROC & "오류 " & Err.Number & ": " & Err.Description
+    If blnMoved Then SetCursorPos udtOld.x, udtOld.y
+    ClickElementByUIA = False
+End Function
+
 ' 목적   : Value 패턴으로 값 입력 후 확인 (읽기 전용·미지원이면 False)
 Private Function prv_UIA_TrySetValue(ByVal objEl As IUIAutomationElement, ByVal strValue As String) As Boolean
     Dim objValue As IUIAutomationValuePattern
@@ -892,7 +965,9 @@ Public Function ClickContextMenuByUIA(ByVal strWindowName As String, _
 
     prv_UIA_ScrollIntoView objItem
     Set objSelect = objItem.GetCurrentPattern(UIA_SelectionItemPatternId)
-    If Not objSelect Is Nothing Then objSelect.Select
+    If Not objSelect Is Nothing Then
+        If objSelect.CurrentIsSelected = 0 Then objSelect.Select
+    End If
 
     If Not prv_UIA_Center(objItem, lngX, lngY) Then
         Debug.Print PROC & "항목의 화면 위치를 얻지 못함 (화면 밖)"
@@ -912,7 +987,7 @@ Public Function ClickContextMenuByUIA(ByVal strWindowName As String, _
 
     prv_ActivateHwnd hWndMain
     If hWndCtl <> 0 Then PostMessageA hWndCtl, WM_CONTEXTMENU, hWndCtl, prv_MakeLParam(lngX, lngY)
-    Set objMenu = prv_UIA_WaitMenuItem(objUIA, objWalker, lngPid, strMenuName, dicBefore, 1500)
+    Set objMenu = prv_UIA_WaitMenuItem(objUIA, objWalker, lngPid, strMenuName, dicBefore, 300)
 
     If objMenu Is Nothing And blnAllowMouse Then
         Debug.Print PROC & "메시지로 메뉴가 열리지 않아 마우스 우클릭으로 대체"
@@ -1003,7 +1078,7 @@ Private Sub prv_UIA_CollectMenuKeys(ByVal objWalker As IUIAutomationTreeWalker, 
         lngType = 0
         lngType = objChild.CurrentControlType
         If lngType = UIA_MenuItemControlTypeId Then dicKeys(prv_UIA_Key(objChild)) = True
-        prv_UIA_CollectMenuKeys objWalker, objChild, dicKeys, lngCount
+        If prv_UIA_CanContainMenu(lngType) Then prv_UIA_CollectMenuKeys objWalker, objChild, dicKeys, lngCount
 
         Set objNext = Nothing
         Set objNext = objWalker.GetNextSiblingElement(objChild)
@@ -1012,19 +1087,22 @@ Private Sub prv_UIA_CollectMenuKeys(ByVal objWalker As IUIAutomationTreeWalker, 
 End Sub
 
 ' 목적   : 메뉴를 연 뒤 새로 나타난 메뉴 항목 중 이름이 맞는 첫 항목을 찾을 때까지 대기
-'          (lngTimeoutMs=0 이면 한 번만 확인)
+'          (lngTimeoutMs=0 이면 한 번만 확인, 실제 시계 기준으로 순회 시간까지 합산해 대기)
 Private Function prv_UIA_WaitMenuItem(ByVal objUIA As CUIAutomation, _
                                       ByVal objWalker As IUIAutomationTreeWalker, _
                                       ByVal lngPid As Long, _
                                       ByVal strMenuName As String, _
                                       ByVal dicBefore As Object, _
                                       ByVal lngTimeoutMs As Long) As IUIAutomationElement
-    Dim objWin    As IUIAutomationElement
-    Dim objNext   As IUIAutomationElement
-    Dim objFound  As IUIAutomationElement
-    Dim lngCount  As Long
-    Dim lngWait   As Long
-    Dim lngWinPid As Long
+    Dim objWin     As IUIAutomationElement
+    Dim objNext    As IUIAutomationElement
+    Dim objFound   As IUIAutomationElement
+    Dim lngCount   As Long
+    Dim lngWinPid  As Long
+    Dim dblStart   As Double
+    Dim dblElapsed As Double
+
+    dblStart = Timer
 
     On Error Resume Next
     Do
@@ -1046,10 +1124,11 @@ Private Function prv_UIA_WaitMenuItem(ByVal objUIA As CUIAutomation, _
             Set objWin = objNext
         Loop
 
-        If lngWait >= lngTimeoutMs Then Exit Do
+        dblElapsed = Timer - dblStart
+        If dblElapsed < 0 Then dblElapsed = dblElapsed + 86400#
+        If lngTimeoutMs <= 0 Or dblElapsed * 1000# >= lngTimeoutMs Then Exit Do
         DoEvents
-        Sleep 100
-        lngWait = lngWait + 100
+        Sleep 50
     Loop
 End Function
 
@@ -1071,28 +1150,42 @@ Private Function prv_UIA_FindNewMenu(ByVal objWalker As IUIAutomationTreeWalker,
         If lngCount > UIA_MAX_SEARCH_NODES Then Exit Function
 
         lngType = 0
-        strName = ""
         lngType = objChild.CurrentControlType
-        strName = objChild.CurrentName
-
-        If lngType = UIA_MenuItemControlTypeId And prv_UIA_NameMatch(strName, strMenuName) Then
-            If Not dicBefore.Exists(prv_UIA_Key(objChild)) Then
-                Set prv_UIA_FindNewMenu = objChild
-                Exit Function
+        If lngType = UIA_MenuItemControlTypeId Then
+            strName = ""
+            strName = objChild.CurrentName
+            If prv_UIA_NameMatch(strName, strMenuName) Then
+                If Not dicBefore.Exists(prv_UIA_Key(objChild)) Then
+                    Set prv_UIA_FindNewMenu = objChild
+                    Exit Function
+                End If
             End If
         End If
 
-        Set objFound = Nothing
-        Set objFound = prv_UIA_FindNewMenu(objWalker, objChild, strMenuName, dicBefore, lngCount)
-        If Not objFound Is Nothing Then
-            Set prv_UIA_FindNewMenu = objFound
-            Exit Function
+        If prv_UIA_CanContainMenu(lngType) Then
+            Set objFound = Nothing
+            Set objFound = prv_UIA_FindNewMenu(objWalker, objChild, strMenuName, dicBefore, lngCount)
+            If Not objFound Is Nothing Then
+                Set prv_UIA_FindNewMenu = objFound
+                Exit Function
+            End If
         End If
 
         Set objNext = Nothing
         Set objNext = objWalker.GetNextSiblingElement(objChild)
         Set objChild = objNext
     Loop
+End Function
+
+' 목적   : 팝업 메뉴(MenuItem)가 자식으로 포함될 가능성이 없는 데이터·트리·표·입력칸 하위 탐색 생략용
+Private Function prv_UIA_CanContainMenu(ByVal lngType As Long) As Boolean
+    Select Case lngType
+        Case 50004, 50007, 50008, 50014, 50020, 50023, 50024, 50028, 50029, 50034, 50035, 50036, 50037
+            ' Edit, ListItem, List, ScrollBar, Text, Tree, TreeItem, DataGrid, DataItem, Header, HeaderItem, Table, TitleBar
+            prv_UIA_CanContainMenu = False
+        Case Else
+            prv_UIA_CanContainMenu = True
+    End Select
 End Function
 
 ' 목적   : 요소 식별 키 (UIA RuntimeId 를 점으로 연결)
@@ -1171,18 +1264,21 @@ Private Function prv_MakeLParam(ByVal lngX As Long, ByVal lngY As Long) As LongP
     prv_MakeLParam = CLng(dblValue)
 End Function
 
-' 목적   : 창을 이름(부분 일치)으로 찾은 뒤 그 안에서 항목을 이름·종류로 찾음 (깊이 우선, 첫 일치)
+' 목적   : 창을 이름(부분 일치)으로 찾은 뒤 그 안에서 항목을 이름·종류로 찾음 (깊이 우선, N번째 일치)
 '          objWin 에 찾은 최상위 창을 돌려줌
 Private Function prv_UIA_FindItem(ByVal strWindowName As String, _
                                   ByVal strItemName As String, _
                                   ByVal strType As String, _
-                                  ByRef objWin As IUIAutomationElement) As IUIAutomationElement
+                                  ByRef objWin As IUIAutomationElement, _
+                                  Optional ByVal lngMatchIndex As Long = 1) As IUIAutomationElement
     Dim objUIA    As CUIAutomation
     Dim objWalker As IUIAutomationTreeWalker
     Dim lngTypeId As Long
     Dim lngCount  As Long
+    Dim lngFound  As Long
 
     If Len(strWindowName) = 0 Or Len(strItemName) = 0 Then Exit Function
+    If lngMatchIndex < 1 Then lngMatchIndex = 1
 
     lngTypeId = prv_UIA_TypeId(strType)
     If lngTypeId < 0 Then Exit Function    ' 알 수 없는 종류 이름
@@ -1193,7 +1289,7 @@ Private Function prv_UIA_FindItem(ByVal strWindowName As String, _
     Set objWin = prv_UIA_FindWindow(objUIA, objWalker, strWindowName)
     If objWin Is Nothing Then Exit Function
 
-    Set prv_UIA_FindItem = prv_UIA_Search(objWalker, objWin, strItemName, lngTypeId, lngCount)
+    Set prv_UIA_FindItem = prv_UIA_Search(objWalker, objWin, strItemName, lngTypeId, lngCount, lngMatchIndex, lngFound)
 End Function
 
 ' 목적   : 최상위 창 중 이름에 strWindowName 이 포함된 첫 창 (Excel 자기 창 제외 - 자기 UI 조회 시 멈춤 방지)
@@ -1227,21 +1323,29 @@ Private Function prv_UIA_FindWindow(ByVal objUIA As CUIAutomation, _
     Loop
 End Function
 
-' 목적   : objEl 하위에서 이름·종류가 맞는 첫 요소 (재귀, lngCount 로 탐색 상한 관리)
+' 목적   : objEl 하위에서 이름·AutomationId·Value·선택 상태 및 종류가 맞는 N번째 요소 (재귀, lngCount 로 탐색 상한 관리)
 Private Function prv_UIA_Search(ByVal objWalker As IUIAutomationTreeWalker, _
                                 ByVal objEl As IUIAutomationElement, _
                                 ByVal strItemName As String, _
                                 ByVal lngTypeId As Long, _
-                                ByRef lngCount As Long) As IUIAutomationElement
+                                ByRef lngCount As Long, _
+                                Optional ByVal lngTargetIndex As Long = 1, _
+                                Optional ByRef lngFound As Long = 0) As IUIAutomationElement
     Dim objChild As IUIAutomationElement
     Dim objNext  As IUIAutomationElement
     Dim objFound As IUIAutomationElement
     Dim lngType  As Long
     Dim strName  As String
+    Dim vntVal   As Variant
     Dim blnById  As Boolean
+    Dim blnByVal As Boolean
+    Dim blnBySel As Boolean
+    Dim blnMatch As Boolean
 
-    ' "#아이디" 는 AutomationId 완전 일치(대소문자 무시)로 찾음 - 이름이 비어 있는 입력칸·버튼용
+    ' "#아이디" 는 AutomationId 완전 일치, "@값" 은 Value 속성 일치, ":선택"/":selected" 는 현재 선택(포커스)된 항목, 그 외 Name 일치
     blnById = (Left(strItemName, 1) = "#")
+    blnByVal = (Left(strItemName, 1) = "@")
+    blnBySel = (StrComp(strItemName, ":선택", vbTextCompare) = 0 Or StrComp(strItemName, ":selected", vbTextCompare) = 0)
 
     On Error Resume Next
     Set objChild = objWalker.GetFirstChildElement(objEl)
@@ -1252,20 +1356,37 @@ Private Function prv_UIA_Search(ByVal objWalker As IUIAutomationTreeWalker, _
         lngType = -1
         strName = ""
         lngType = objChild.CurrentControlType
-        If blnById Then
-            strName = objChild.CurrentAutomationId
-        Else
-            strName = objChild.CurrentName
+
+        blnMatch = False
+        If lngTypeId = 0 Or lngType = lngTypeId Then
+            If blnBySel Then
+                blnMatch = prv_UIA_IsSelected(objChild)
+            ElseIf blnById Then
+                strName = objChild.CurrentAutomationId
+                blnMatch = (StrComp(strName, Mid(strItemName, 2), vbTextCompare) = 0)
+            ElseIf blnByVal Then
+                vntVal = Empty
+                vntVal = objChild.GetCurrentPropertyValue(UIA_ValueValuePropertyId)
+                If Not IsEmpty(vntVal) And Not IsNull(vntVal) And Not IsArray(vntVal) And Not IsObject(vntVal) Then
+                    strName = CStr(vntVal)
+                End If
+                blnMatch = prv_UIA_NameMatch(strName, Mid(strItemName, 2))
+            Else
+                strName = objChild.CurrentName
+                blnMatch = prv_UIA_NameMatch(strName, strItemName)
+            End If
         End If
 
-        If (lngTypeId = 0 Or lngType = lngTypeId) And _
-           IIf(blnById, StrComp(strName, Mid(strItemName, 2), vbTextCompare) = 0, prv_UIA_NameMatch(strName, strItemName)) Then
-            Set prv_UIA_Search = objChild
-            Exit Function
+        If blnMatch Then
+            lngFound = lngFound + 1
+            If lngFound >= lngTargetIndex Then
+                Set prv_UIA_Search = objChild
+                Exit Function
+            End If
         End If
 
         Set objFound = Nothing
-        Set objFound = prv_UIA_Search(objWalker, objChild, strItemName, lngTypeId, lngCount)
+        Set objFound = prv_UIA_Search(objWalker, objChild, strItemName, lngTypeId, lngCount, lngTargetIndex, lngFound)
         If Not objFound Is Nothing Then
             Set prv_UIA_Search = objFound
             Exit Function
@@ -1275,6 +1396,21 @@ Private Function prv_UIA_Search(ByVal objWalker As IUIAutomationTreeWalker, _
         Set objNext = objWalker.GetNextSiblingElement(objChild)
         Set objChild = objNext
     Loop
+End Function
+
+' 목적   : 항목이 현재 선택(SelectionItem.IsSelected)되었거나 키보드 포커스를 가졌는지 확인
+Private Function prv_UIA_IsSelected(ByVal objEl As IUIAutomationElement) As Boolean
+    Dim objSelect As IUIAutomationSelectionItemPattern
+
+    On Error Resume Next
+    Set objSelect = objEl.GetCurrentPattern(UIA_SelectionItemPatternId)
+    If Not objSelect Is Nothing Then
+        If objSelect.CurrentIsSelected <> 0 Then
+            prv_UIA_IsSelected = True
+            Exit Function
+        End If
+    End If
+    If objEl.CurrentHasKeyboardFocus <> 0 Then prv_UIA_IsSelected = True
 End Function
 
 ' 목적   : 이름 일치 규칙 - 앞뒤 공백 무시, * ? 포함 시 Like 패턴, 그 외 앞부분 일치 (대소문자 무시)
