@@ -1,6 +1,6 @@
 Attribute VB_Name = "am_Automation"
 Option Explicit
-' 버전 : 2026-11-19 16:55 · 우클릭 메뉴·UIA 요소 탐색 범용 속도 최적화 (A안)
+' 버전 : 2026-12-07 16:15 · SetRichValueByUIA(셀 서식 RTF 붙여넣기) 및 PasteClipboardByUIA 추가
 
 ' +---------------------------------------------------------+
 ' |  am_Automation                                          |
@@ -43,6 +43,17 @@ Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)
 Private Declare PtrSafe Function EnumWindows Lib "user32" (ByVal lpEnumFunc As LongPtr, ByVal lParam As LongPtr) As Long
 Private Declare PtrSafe Function IsWindowVisible Lib "user32" (ByVal hWnd As LongPtr) As Long
 Private Declare PtrSafe Function GetWindowLongA Lib "user32" (ByVal hWnd As LongPtr, ByVal nIndex As Long) As Long
+Private Declare PtrSafe Function OpenClipboard Lib "user32" (ByVal hWndNewOwner As LongPtr) As Long
+Private Declare PtrSafe Function CloseClipboard Lib "user32" () As Long
+Private Declare PtrSafe Function EmptyClipboard Lib "user32" () As Long
+Private Declare PtrSafe Function SetClipboardData Lib "user32" (ByVal wFormat As Long, ByVal hMem As LongPtr) As LongPtr
+Private Declare PtrSafe Function RegisterClipboardFormatA Lib "user32" (ByVal lpszFormat As String) As Long
+Private Declare PtrSafe Function GlobalAlloc Lib "kernel32" (ByVal wFlags As Long, ByVal dwBytes As LongPtr) As LongPtr
+Private Declare PtrSafe Function GlobalLock Lib "kernel32" (ByVal hMem As LongPtr) As LongPtr
+Private Declare PtrSafe Function GlobalUnlock Lib "kernel32" (ByVal hMem As LongPtr) As Long
+Private Declare PtrSafe Function GlobalFree Lib "kernel32" (ByVal hMem As LongPtr) As LongPtr
+Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" _
+        (ByVal Destination As LongPtr, ByRef Source As Any, ByVal Length As LongPtr)
 
 Private Type POINTAPI
     x As Long
@@ -69,6 +80,8 @@ Private Const WM_CONTEXTMENU As Long = &H7B
 Private Const SW_SHOW        As Long = 5
 Private Const GWL_STYLE      As Long = -16
 Private Const WS_CAPTION     As Long = &HC00000
+Private Const GMEM_MOVEABLE  As Long = &H2
+Private Const CF_UNICODETEXT As Long = 13
 
 ' UI Automation 속성/패턴 ID
 ' ※ Early Binding 사용 - VBE 참조에 "UIAutomationClient" 라이브러리 추가 필수 (프로젝트 Late Binding 원칙의 명시적 예외)
@@ -465,7 +478,7 @@ Public Function SetValueByUIA(ByVal strWindowName As String, _
     prv_ActivateHwnd prv_UIA_Hwnd(objWin)
     objEl.SetFocus
     Sleep 150
-    SendKeys "{HOME}+{END}{DEL}", True
+    SendKeys "^a{DEL}", True
     SendKeys prv_EscapeSendKeys(strValue), True
     SetValueByUIA = True
     Exit Function
@@ -473,6 +486,325 @@ Public Function SetValueByUIA(ByVal strWindowName As String, _
 ErrHandler:
     Debug.Print PROC & "오류 " & Err.Number & ": " & Err.Description
     SetValueByUIA = False
+End Function
+
+' 목적   : 현재 클립보드 내용(Word 양식 복사본 등)을 대상 UIA 요소에 포커스 후 Ctrl+V 로 붙여넣기
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 입력칸 (이름 앞부분 일치 / "#아이디" AutomationId)
+'          blnClearBefore - True=붙여넣기 전 기존 내용 전체 삭제(Ctrl+A -> Delete), False=현재 위치에 붙여넣기 (기본 True)
+' 반환   : Boolean
+' 예시   : PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")
+Public Function PasteClipboardByUIA(ByVal strWindowName As String, _
+                                    ByVal strElement As String, _
+                                    Optional ByVal blnClearBefore As Boolean = True) As Boolean
+    Const PROC As String = "am_Automation.PasteClipboardByUIA: "
+
+    On Error GoTo ErrHandler
+
+    Dim objWin As IUIAutomationElement
+    Dim objEl  As IUIAutomationElement
+
+    Set objEl = prv_UIA_FindItem(strWindowName, strElement, "", objWin)
+    If objEl Is Nothing Then
+        Debug.Print PROC & "요소를 찾지 못함 - " & strWindowName & " / " & strElement
+        Exit Function
+    End If
+
+    prv_UIA_ScrollIntoView objEl
+    prv_ActivateHwnd prv_UIA_Hwnd(objWin)
+    Sleep 100
+    objEl.SetFocus
+    Sleep 100
+
+    If blnClearBefore Then
+        SendKeys "^a{DEL}", True
+        Sleep 50
+    End If
+
+    SendKeys "^v", True
+    Sleep 100
+
+    PasteClipboardByUIA = True
+    Exit Function
+
+ErrHandler:
+    Debug.Print PROC & "오류 " & Err.Number & ": " & Err.Description
+    PasteClipboardByUIA = False
+End Function
+
+' 목적   : 엑셀 셀의 글자별 서식(글꼴·크기·굵기·기울임·밑줄·색상·줄바꿈)을 RTF 로 변환해 대상 요소에 붙여넣기
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 입력칸 (예: "#rtbCONTENT", "RichEdit Control")
+'          rngSource      - 서식이 들어 있는 엑셀 셀
+'          blnClearBefore - True=붙여넣기 전 기존 내용 전체 삭제 (기본 True)
+' 반환   : Boolean
+' 예시   : SetRichValueByUIA("쪽지보내기", "#rtbCONTENT", ThisWorkbook.Sheets("발송").Range("B2"))
+Public Function SetRichValueByUIA(ByVal strWindowName As String, _
+                                  ByVal strElement As String, _
+                                  ByVal rngSource As Range, _
+                                  Optional ByVal blnClearBefore As Boolean = True) As Boolean
+    Const PROC As String = "am_Automation.SetRichValueByUIA: "
+
+    On Error GoTo ErrHandler
+
+    Dim rngCell As Range
+    Dim strText As String
+    Dim strRtf  As String
+
+    If rngSource Is Nothing Then
+        Debug.Print PROC & "원본 셀(rngSource)이 비어 있음"
+        Exit Function
+    End If
+
+    Set rngCell = rngSource.Cells(1, 1)
+    strText = CStr(rngCell.Value2 & "")
+
+    If Len(strText) = 0 Then
+        If blnClearBefore Then
+            SetRichValueByUIA = SetValueByUIA(strWindowName, strElement, "")
+        Else
+            SetRichValueByUIA = True
+        End If
+        Exit Function
+    End If
+
+    strRtf = prv_BuildCellRTF(rngCell, strText)
+    If Not prv_SetClipboardRTF(strRtf, strText) Then
+        Debug.Print PROC & "클립보드에 RTF 서식 데이터를 올리지 못함"
+        Exit Function
+    End If
+
+    SetRichValueByUIA = PasteClipboardByUIA(strWindowName, strElement, blnClearBefore)
+    Exit Function
+
+ErrHandler:
+    Debug.Print PROC & "오류 " & Err.Number & ": " & Err.Description
+    SetRichValueByUIA = False
+End Function
+
+' 목적   : 단일 엑셀 셀의 문자별 서식을 읽어 RTF 문자열 생성
+Private Function prv_BuildCellRTF(ByVal rngCell As Range, ByVal strText As String) As String
+    Dim colFonts   As New Collection
+    Dim colColors  As New Collection
+    Dim dicFonts   As Object
+    Dim dicColors  As Object
+    Dim strBody    As String
+    Dim strHeader  As String
+    Dim i          As Long
+    Dim lngLen     As Long
+    Dim strCh      As String
+    Dim strFont    As String
+    Dim lngSize    As Long
+    Dim blnBold    As Boolean
+    Dim blnItalic  As Boolean
+    Dim blnUl      As Boolean
+    Dim lngColor   As Long
+    Dim lngFontIdx As Long
+    Dim lngClrIdx  As Long
+    Dim strPrevKey As String
+    Dim strCurKey  As String
+    Dim objFont    As Object
+    Dim vntUl      As Variant
+
+    Set dicFonts = CreateObject("Scripting.Dictionary")
+    Set dicColors = CreateObject("Scripting.Dictionary")
+
+    lngLen = Len(strText)
+    For i = 1 To lngLen
+        strCh = Mid(strText, i, 1)
+
+        If strCh = vbCr Then
+            If i < lngLen Then
+                If Mid(strText, i + 1, 1) = vbLf Then GoTo NextChar
+            End If
+            strBody = strBody & "\par "
+            GoTo NextChar
+        ElseIf strCh = vbLf Then
+            strBody = strBody & "\par "
+            GoTo NextChar
+        End If
+
+        strFont = "맑은 고딕"
+        lngSize = 20
+        blnBold = False
+        blnItalic = False
+        blnUl = False
+        lngColor = 0
+
+        On Error Resume Next
+        Set objFont = rngCell.Characters(i, 1).Font
+        If Not objFont Is Nothing Then
+            If Len(CStr(objFont.Name & "")) > 0 Then strFont = CStr(objFont.Name)
+            If Val(objFont.Size) > 0 Then lngSize = CLng(Val(objFont.Size) * 2)
+            blnBold = CBool(objFont.Bold)
+            blnItalic = CBool(objFont.Italic)
+            vntUl = objFont.Underline
+            blnUl = (vntUl <> -4142 And vntUl <> False And vntUl <> 0)
+            lngColor = CLng(objFont.Color)
+        End If
+        On Error GoTo 0
+
+        lngFontIdx = prv_RtfAddFont(dicFonts, colFonts, strFont)
+        lngClrIdx = prv_RtfAddColor(dicColors, colColors, lngColor)
+
+        strCurKey = lngFontIdx & "|" & lngSize & "|" & Abs(CLng(blnBold)) & "|" & _
+                    Abs(CLng(blnItalic)) & "|" & Abs(CLng(blnUl)) & "|" & lngClrIdx
+
+        If strCurKey <> strPrevKey Then
+            strBody = strBody & "\f" & lngFontIdx & "\fs" & lngSize & "\cf" & lngClrIdx & _
+                      IIf(blnBold, "\b", "\b0") & _
+                      IIf(blnItalic, "\i", "\i0") & _
+                      IIf(blnUl, "\ul", "\ulnone") & " "
+            strPrevKey = strCurKey
+        End If
+
+        strBody = strBody & prv_RtfEscape(strCh)
+
+NextChar:
+    Next i
+
+    strHeader = "{\rtf1\ansi\ansicpg949\deff0\uc1{\fonttbl"
+    For i = 1 To colFonts.Count
+        strHeader = strHeader & "{\f" & (i - 1) & "\fnil\fcharset129 " & prv_RtfEscape(CStr(colFonts(i))) & ";}"
+    Next i
+    strHeader = strHeader & "}{\colortbl;"
+    For i = 1 To colColors.Count
+        lngColor = CLng(colColors(i))
+        strHeader = strHeader & "\red" & (lngColor And &HFF&) & _
+                    "\green" & ((lngColor \ 256&) And &HFF&) & _
+                    "\blue" & ((lngColor \ 65536&) And &HFF&) & ";"
+    Next i
+    strHeader = strHeader & "}\viewkind4\pard "
+
+    prv_BuildCellRTF = strHeader & strBody & "}"
+End Function
+
+Private Function prv_RtfAddFont(ByVal dicFonts As Object, _
+                                ByVal colFonts As Collection, _
+                                ByVal strFont As String) As Long
+    If dicFonts.Exists(strFont) Then
+        prv_RtfAddFont = CLng(dicFonts(strFont))
+    Else
+        colFonts.Add strFont
+        prv_RtfAddFont = colFonts.Count - 1
+        dicFonts(strFont) = prv_RtfAddFont
+    End If
+End Function
+
+Private Function prv_RtfAddColor(ByVal dicColors As Object, _
+                                 ByVal colColors As Collection, _
+                                 ByVal lngColor As Long) As Long
+    Dim strKey As String
+    strKey = CStr(lngColor)
+    If dicColors.Exists(strKey) Then
+        prv_RtfAddColor = CLng(dicColors(strKey))
+    Else
+        colColors.Add lngColor
+        prv_RtfAddColor = colColors.Count
+        dicColors(strKey) = prv_RtfAddColor
+    End If
+End Function
+
+Private Function prv_RtfEscape(ByVal strText As String) As String
+    Dim i       As Long
+    Dim strCh   As String
+    Dim intCode As Integer
+    Dim strOut  As String
+
+    For i = 1 To Len(strText)
+        strCh = Mid(strText, i, 1)
+        intCode = AscW(strCh)
+        If intCode >= 32 And intCode <= 126 Then
+            Select Case strCh
+                Case "\", "{", "}"
+                    strOut = strOut & "\" & strCh
+                Case Else
+                    strOut = strOut & strCh
+            End Select
+        ElseIf intCode = 9 Then
+            strOut = strOut & "\tab "
+        Else
+            strOut = strOut & "\u" & CStr(intCode) & "?"
+        End If
+    Next i
+
+    prv_RtfEscape = strOut
+End Function
+
+' 목적   : RTF 바이트 + 유니코드 일반 텍스트를 Windows 클립보드에 동시 등록
+Private Function prv_SetClipboardRTF(ByVal strRtf As String, ByVal strPlain As String) As Boolean
+    Dim lngFmtRtf  As Long
+    Dim arrRtf()   As Byte
+    Dim arrUni()   As Byte
+    Dim hMemRtf    As LongPtr
+    Dim hMemUni    As LongPtr
+    Dim blnOpened  As Boolean
+    Dim i          As Long
+    Dim lngRtfLen  As Long
+
+    lngFmtRtf = RegisterClipboardFormatA("Rich Text Format")
+    If lngFmtRtf = 0 Then Exit Function
+
+    lngRtfLen = Len(strRtf)
+    ReDim arrRtf(0 To lngRtfLen)
+    For i = 1 To lngRtfLen
+        arrRtf(i - 1) = CByte(Asc(Mid(strRtf, i, 1)) And &HFF)
+    Next i
+    arrRtf(lngRtfLen) = 0
+
+    arrUni = strPlain & vbNullChar
+
+    hMemRtf = prv_AllocBytes(arrRtf, UBound(arrRtf) + 1)
+    If hMemRtf = 0 Then Exit Function
+
+    hMemUni = prv_AllocBytes(arrUni, UBound(arrUni) + 1)
+    If hMemUni = 0 Then
+        GlobalFree hMemRtf
+        Exit Function
+    End If
+
+    If OpenClipboard(0) = 0 Then
+        GlobalFree hMemRtf
+        GlobalFree hMemUni
+        Exit Function
+    End If
+    blnOpened = True
+
+    EmptyClipboard
+    If SetClipboardData(lngFmtRtf, hMemRtf) = 0 Then
+        GlobalFree hMemRtf
+        GlobalFree hMemUni
+        GoTo CleanUp
+    End If
+    hMemRtf = 0    ' Windows 가 소유권 인수
+
+    If SetClipboardData(CF_UNICODETEXT, hMemUni) = 0 Then
+        GlobalFree hMemUni
+    End If
+    hMemUni = 0
+
+    prv_SetClipboardRTF = True
+
+CleanUp:
+    If blnOpened Then CloseClipboard
+End Function
+
+Private Function prv_AllocBytes(ByRef arrBytes() As Byte, ByVal lngSize As Long) As LongPtr
+    Dim hMem  As LongPtr
+    Dim lpPtr As LongPtr
+
+    hMem = GlobalAlloc(GMEM_MOVEABLE, lngSize)
+    If hMem = 0 Then Exit Function
+
+    lpPtr = GlobalLock(hMem)
+    If lpPtr = 0 Then
+        GlobalFree hMem
+        Exit Function
+    End If
+
+    CopyMemory lpPtr, arrBytes(LBound(arrBytes)), lngSize
+    GlobalUnlock hMem
+    prv_AllocBytes = hMem
 End Function
 
 ' 목적   : 버튼 등 요소를 이름 또는 AutomationId 로 찾아 실행(Invoke)
@@ -601,12 +933,26 @@ Private Function prv_UIA_TrySetValue(ByVal objEl As IUIAutomationElement, ByVal 
     If objEl.CurrentIsPassword <> 0 Then
         prv_UIA_TrySetValue = True           ' 비밀번호 칸은 값을 읽을 수 없음
     Else
-        prv_UIA_TrySetValue = (objValue.CurrentValue = strValue)
+        prv_UIA_TrySetValue = (prv_NormalizeValueText(objValue.CurrentValue) = prv_NormalizeValueText(strValue))
     End If
     Exit Function
 
 ErrHandler:
     prv_UIA_TrySetValue = False
+End Function
+
+' 목적   : Value 패턴 검증용 문자열 정규화 (RichEdit 등이 끝에 붙이는 줄바꿈·공백 차이 허용)
+Private Function prv_NormalizeValueText(ByVal strText As String) As String
+    strText = Replace(strText, vbCrLf, vbLf)
+    strText = Replace(strText, vbCr, vbLf)
+    Do While Len(strText) > 0
+        If Right(strText, 1) = vbLf Or Right(strText, 1) = " " Then
+            strText = Left(strText, Len(strText) - 1)
+        Else
+            Exit Do
+        End If
+    Loop
+    prv_NormalizeValueText = Trim(strText)
 End Function
 
 ' 목적   : 하위 요소(최대 3단계) 중 값 입력이 되는 첫 요소에 입력

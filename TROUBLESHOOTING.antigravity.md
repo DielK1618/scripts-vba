@@ -30,3 +30,14 @@
 **해결**: VS Code에서 `Accept`(변경 수락)를 먼저 눌러 빨간색 삭제 줄을 없앤 뒤 2번째 줄(`Option Explicit`)부터 복사하거나, VBE에서 `파일 > 파일 가져오기`로 디스크 `.bas` 파일을 직접 임포트.
 **재발 방지 / 다른 PC 적용**: 다른 PC에서 VS Code 확장으로 작업할 때도 VBE로 코드를 복사하기 전 반드시 `Accept`(변경 수락) 여부를 확인한다.
 **적용 프로젝트**: `scripts-vba / corelib` (전 모듈 공통)
+
+## TS-V-20261207-1554 · SetValueByUIA로 RichEdit 본문 입력 시 값이 두 번 연달아 입력됨
+작성: 2026-12-07 16:25 KST · antigravity
+
+**증상**: `쪽지보내기` 본문(`RichEdit Control`, `WindowsForms10.RICHEDIT50W...`, `#rtbCONTENT`)에 `SetValueByUIA`를 실행하면 `"본문_입력값본문_입력값"`처럼 값이 두 번 연달아 들어감.
+**원인**:
+1. 1단계 `ValuePattern.SetValue`로 값이 정상 입력되었으나, `RichEdit`가 값을 다시 돌려줄 때 끝에 줄바꿈 또는 공백을 붙여 반환하므로 `objValue.CurrentValue = strValue` 엄격 비교가 `False`가 되어 실패로 오판함.
+2. 이어서 3단계 `SendKeys` 대체 입력이 실행되는데, 기존 한 줄 삭제 키(`{HOME}+{END}{DEL}`)가 다중 줄 `RichEdit` 전체를 지우지 못해 1단계에서 들어간 글자 뒤에 한 번 더 입력됨.
+**해결**: `am_Automation.bas`(버전 `2026-12-07 15:54` 이상)에서 ① `prv_NormalizeValueText`로 줄바꿈 통일 및 끝부분 줄바꿈·공백을 제거한 뒤 비교하도록 수정하고, ② 3단계 키보드 삭제를 `^a{DEL}`(전체 선택 후 삭제)로 변경함.
+**재발 방지 / 다른 PC 적용**: 다른 PC의 `corelib.xlam` VBE에서 `am_Automation` 모듈을 버전 `2026-12-07 15:54` 이상(`2026-12-07 16:15` 포함)으로 교체 후 컴파일·저장.
+**적용 프로젝트**: `scripts-vba / corelib` (`am_Automation`)

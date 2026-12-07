@@ -43,3 +43,29 @@
 1. ⬜ (필요 시) `[쪽지보내기]` 클릭 후 열리는 **쪽지 작성 창**의 제목/내용 입력칸·보내기 버튼을 `DumpWindows`·`DumpElementTree`로 분석해 자동화 연결
 2. ⬜ (필요 시) 오늘 검증된 ID 검색 → `[이동]` → `:선택` → `쪽지보내기` 흐름(`OpenNoteByUserId`)을 `cwb/tpl_Messenger.bas` 정식 프로시저로 편입 여부 협의 후 반영
 3. ⬜ 기존 규칙 문서 전환 미커밋 변경(`AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` 등) 및 `DEVELOPMENT/workspace` 공통 규칙 변경(`WORKSPACE_RULES.md`, `DEVELOPMENT/WORKSPACE_RULES.md`, `DEVELOPMENT/workspace/LOG.antigravity.md`) 정리·커밋
+
+## 2026-12-07 16:25 KST · antigravity · WMC Messenger 쪽지 자동화 이어받기 (제목/본문 서식·am_Word) · 완료
+
+**현재 상태 (다음 새 세션 시작점)**
+- ✅ **실행 ~ 쪽지보내기 창 열기까지 흐름 확립**:
+  1. `OpenAppWindow("WMC Messenger", "C:\Program Files (x86)\WMC\WMC MSG V4\WMC_Msg.exe", "TARGET", 60)`
+  2. `If Not IsWindowOpen("친구찾기") Then InvokeByUIA("WMC Messenger", "친구찾기", "MenuItem")`
+  3. `WaitElementByUIA("친구찾기", "#tbFindID", 5)` → `SetValueByUIA("친구찾기", "#tbFindID", "<아이디>")` → `InvokeByUIA("친구찾기", "#btnSearchID", "Button")`
+  4. `WaitElementByUIA("친구찾기", "@이동", 5)` → `ClickElementByUIA("친구찾기", "@이동", "Edit", 1)`
+  5. `WaitTime "00:00:01"` → `ClickContextMenuByUIA("WMC Messenger", ":선택", "쪽지보내기", "TreeItem")` → `쪽지보내기`(`frmGpMsgSend`) 창 열림
+- ✅ **`쪽지보내기` 창(`frmGpMsgSend`) 파악된 요소**:
+  - 제목 입력칸: `#txtTITLE_EmbeddableTextBox` (`WindowsForms10.EDIT...`, 안쪽 본체 — 권장) / `#txtTITLE` (바깥쪽 껍데기)
+  - 본문 입력칸: `#rtbCONTENT` (`RichEdit Control`, `WindowsForms10.RICHEDIT50W...`, `Value`·`Text` 지원)
+  - 보내기 버튼 등 나머지 컨트롤: **아직 미조회**
+- ✅ **신규·수정 코드 작성 완료 (사용자 PC VBE 반영 및 실측 테스트 대기)**:
+  - `xlam/am_Automation.bas` (`2026-12-07 16:15`): `SetValueByUIA` `RichEdit` 중복 입력 수정(`prv_NormalizeValueText` + `^a{DEL}`), `PasteClipboardByUIA`, `SetRichValueByUIA`(엑셀 셀 문자별 서식 RTF 변환 붙여넣기) 추가
+  - `cwb/ref_Automation.bas` (`2026-12-07 16:15`): `PasteClipboardByUIA`, `SetRichValueByUIA` 래퍼 추가
+  - `xlam/am_Word.bas` (`2026-12-07 16:15`, 신규): Late Binding Word 제어 — `WordOpen`(읽기 전용 원본 + 메모리 작업 문서), `WordCopyReplaced`(`FormattedText` 메모리 복제 후 예약어 치환·복사, 255자 초과 지원, 디스크 사본 0개), `WordClose`, `WordReplaceText`, `WordExportPDF`
+  - `cwb/ref_Word.bas` (`2026-12-07 16:15`, 신규): `am_Word` 래퍼
+- ✅ 순수 이번 세션 변경·신규 7개 파일 커밋·푸시 완료 (`corelib/INDEX.md`는 기존 타 작업자 미커밋 변경과 섞여 작업 트리에 보존)
+
+**다음 할 일 (새 세션에서 이어서 진행)**
+1. ⬜ **VBE 반영·컴파일·테스트**: `corelib.xlam`에 `am_Automation`(교체)·`am_Word`(신규 추가), CWB에 `ref_Automation`(교체)·`ref_Word`(신규 추가) 반영 후 컴파일·저장
+2. ⬜ **서식 본문 입력 검증**: `SetRichValueByUIA("쪽지보내기", "#rtbCONTENT", Range("..."))` 및 `WordOpen` → `WordCopyReplaced` → `PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")` → `WordClose` 실측 확인
+3. ⬜ **보내기 버튼 요소 조회**: `DumpElementTree("쪽지보내기")` 또는 `DumpElementAtCursor(5)`로 `쪽지보내기` 창의 전송(보내기) 버튼 `AutomationId`/이름 확인
+4. ⬜ **단체 발송 프로시저 통합**: `cwb/tpl_Messenger.bas`에 `ID 검색 → [이동] → :선택 우클릭 → 쪽지보내기 → 제목·서식 본문 입력 → 보내기` 전체 루프 편입 및 검증

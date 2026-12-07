@@ -108,3 +108,52 @@
 **커밋 제외 및 보존 사유**
 - `AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 `DEVELOPMENT/WORKSPACE_RULES.md` 원칙에 따라 커밋하지 않고 보존함.
 - 저장소 밖 공통 규칙 파일(`WORKSPACE_RULES.md`, `DEVELOPMENT/WORKSPACE_RULES.md`, `DEVELOPMENT/workspace/LOG.antigravity.md`)은 별도 영역(`DEVELOPMENT/workspace` 포함)으로 `scripts-vba` 커밋 대상에 포함하지 않음.
+
+## 2026-12-07 15:54 KST · antigravity · SetValueByUIA RichEdit 중복 입력 방지 · 완료
+
+**배경**: `쪽지보내기` 창 본문(`RichEdit Control`, `WindowsForms10.RICHEDIT50W...`, `#rtbCONTENT`)에 `SetValueByUIA`로 값을 넣으면 1단계 `ValuePattern.SetValue`로 값이 들어간 뒤에도 `RichEdit`가 반환하는 끝 줄바꿈·공백 때문에 `CurrentValue = strValue` 검증이 `False`가 되어, 3단계 `SendKeys`가 한 번 더 실행되며(`{HOME}+{END}{DEL}`이 다중 줄을 지우지 못함) 값이 두 번 연달아 입력되는 문제 확인(사용자 `1A` 승인).
+
+**변경 파일 및 상세 이유**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\xlam\am_Automation.bas` (버전 `2026-12-07 15:54`)
+  - `prv_UIA_TrySetValue` / `prv_NormalizeValueText`: 검증 시 `vbCrLf`/`vbCr` 통일 및 끝부분 줄바꿈·공백을 제거한 뒤 비교하여 `RichEdit` 등에서 1단계 성공을 정상 판정
+  - `SetValueByUIA`: 3단계 키보드 대체 입력 시 기존 한 줄 삭제(`{HOME}+{END}{DEL}`) 대신 전체 선택 후 삭제(`^a{DEL}`)로 보완
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\INDEX.md`
+  - `am_Automation` 버전 표를 `2026-12-07 15:54`로 갱신
+
+## 2026-12-07 16:15 KST · antigravity · am_Word / ref_Word 신설 및 SetRichValueByUIA·PasteClipboardByUIA 추가 · 완료
+
+**배경**: `쪽지보내기` 본문(`RichEdit Control`)에 엑셀 셀 서식 또는 Word 양식(예약어 치환) 서식을 그대로 붙여 넣기 위해, `am_Automation`에 클립보드 붙여넣기·셀 서식 RTF 변환을 추가하고 `am_Excel`과 같은 구조로 `am_Word`(+ `ref_Word`)를 신설함(사용자 `1C`, `1A` 승인).
+
+**변경 및 추가 파일**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\xlam\am_Automation.bas` (버전 `2026-12-07 16:15`)
+  - Win32 클립보드 API(`OpenClipboard`, `SetClipboardData`, `RegisterClipboardFormatA`, `GlobalAlloc`/`Lock`/`CopyMemory` 등) 추가
+  - `PasteClipboardByUIA`: 대상 요소 포커스 후 선택 삭제(`^a{DEL}`) 및 클립보드 붙여넣기(`^v`)
+  - `SetRichValueByUIA`: 단일 셀의 문자별 서식(`Name`, `Size`, `Bold`, `Italic`, `Underline`, `Color`, 줄바꿈)을 RTF 문자열로 변환해 클립보드(`Rich Text Format` + `CF_UNICODETEXT`)에 올린 뒤 붙여넣기
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\ref_Automation.bas` (버전 `2026-12-07 16:15`)
+  - `PasteClipboardByUIA`, `SetRichValueByUIA` 래퍼 추가
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\xlam\am_Word.bas` (버전 `2026-12-07 16:15`, 신규)
+  - Late Binding(`CreateObject("Word.Application")`) 기반 `WordOpen`(읽기 전용 원본 + 메모리 전용 작업 문서), `WordCopyReplaced`(`FormattedText` 메모리 복제 후 예약어 치환 및 클립보드 복사 — 255자 초과 긴 문장 지원, 사본 파일 미생성), `WordClose`, `WordReplaceText`, `WordExportPDF` 구현
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\ref_Word.bas` (버전 `2026-12-07 16:15`, 신규)
+  - `am_Word` `Application.Run` 래퍼 모듈 신설
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\INDEX.md`
+  - `am_Word`, `ref_Word` 추가 및 `am_Automation`, `ref_Automation` 버전 표를 `2026-12-07 16:15`로 갱신
+
+## 2026-12-07 16:25 KST · antigravity · 작업 마무리 (메신저 쪽지 본문 서식 입력·am_Word 신설·커밋·푸시) · 완료
+
+**오늘 완료 요약**
+- `친구찾기` 창 `[이동]` 버튼 클릭 방법(`ClickElementByUIA("친구찾기", "@이동", "Edit", 1)`) 재정리 및 `Test_WmcFindFriend`(실행 → 친구찾기 → ID 입력/검색 → `[이동]` → `:선택` 우클릭 → `[쪽지보내기]`) 전체 6단계 코드 정리
+- `쪽지보내기` 창(`frmGpMsgSend`) 제목(`#txtTITLE_EmbeddableTextBox` / `#txtTITLE`)·본문(`#rtbCONTENT`, `RICHEDIT50W`) 구조 분석 및 `SetValueByUIA` `RichEdit` 중복 입력 버그 수정(`2026-12-07 15:54`)
+- 서식 있는 본문 입력 구현(`2026-12-07 16:15`): `am_Automation`/`ref_Automation`에 `PasteClipboardByUIA`·`SetRichValueByUIA`(셀 문자별 서식 RTF 변환) 추가, `am_Word`/`ref_Word` 신설(원본 읽기 전용 + 메모리 작업 문서 예약어 치환·복사, 사본 파일 0개)
+- `TROUBLESHOOTING.antigravity.md`에 `TS-V-20261207-1554` 추가, `HANDOFF.antigravity.md`에 메신저 자동화 이어받기 상태 및 다음 할 일 기록
+
+**커밋 포함 파일**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\xlam\am_Automation.bas`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\xlam\am_Word.bas`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\ref_Automation.bas`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\ref_Word.bas`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\LOG.antigravity.md`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\HANDOFF.antigravity.md`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\TROUBLESHOOTING.antigravity.md`
+
+**커밋 제외 및 보존 사유**
+- `AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 커밋하지 않고 보존함.

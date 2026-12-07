@@ -1,6 +1,6 @@
 Attribute VB_Name = "ref_Automation"
 Option Explicit
-' 버전 : 2026-11-19 16:38 · UIA :선택(:selected) 주석 반영
+' 버전 : 2026-12-07 16:15 · PasteClipboardByUIA 및 SetRichValueByUIA 래퍼 추가
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  ref_Automation                                          │
@@ -250,4 +250,30 @@ Public Function ClickElementByUIA(ByVal strWindowName As String, _
                                   Optional ByVal lngMatchIndex As Long = 1, _
                                   Optional ByVal blnDoubleClick As Boolean = False) As Boolean
     ClickElementByUIA = Application.Run(REF & "ClickElementByUIA", strWindowName, strElement, strType, lngMatchIndex, blnDoubleClick)
+End Function
+
+' 목적   : 현재 클립보드 내용(Word 양식 복사본 등)을 대상 UIA 요소에 포커스 후 Ctrl+V 로 붙여넣기
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 입력칸 (이름 앞부분 일치 / "#아이디" AutomationId)
+'          blnClearBefore - True=붙여넣기 전 기존 내용 전체 삭제(Ctrl+A -> Delete), False=현재 위치에 붙여넣기 (기본 True)
+' 반환   : Boolean
+' 예시   : PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")
+Public Function PasteClipboardByUIA(ByVal strWindowName As String, _
+                                    ByVal strElement As String, _
+                                    Optional ByVal blnClearBefore As Boolean = True) As Boolean
+    PasteClipboardByUIA = Application.Run(REF & "PasteClipboardByUIA", strWindowName, strElement, blnClearBefore)
+End Function
+
+' 목적   : 엑셀 셀의 글자별 서식(글꼴·크기·굵기·기울임·밑줄·색상·줄바꿈)을 RTF 로 변환해 대상 요소에 붙여넣기
+' 인수   : strWindowName  - 대상 창 이름 (IsWindowOpen 과 같은 규칙)
+'          strElement     - 입력칸 (예: "#rtbCONTENT", "RichEdit Control")
+'          rngSource      - 서식이 들어 있는 엑셀 셀
+'          blnClearBefore - True=붙여넣기 전 기존 내용 전체 삭제 (기본 True)
+' 반환   : Boolean
+' 예시   : SetRichValueByUIA("쪽지보내기", "#rtbCONTENT", ThisWorkbook.Sheets("발송").Range("B2"))
+Public Function SetRichValueByUIA(ByVal strWindowName As String, _
+                                  ByVal strElement As String, _
+                                  ByVal rngSource As Range, _
+                                  Optional ByVal blnClearBefore As Boolean = True) As Boolean
+    SetRichValueByUIA = Application.Run(REF & "SetRichValueByUIA", strWindowName, strElement, rngSource, blnClearBefore)
 End Function
