@@ -157,3 +157,21 @@
 
 **커밋 제외 및 보존 사유**
 - `AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 커밋하지 않고 보존함.
+
+## 2026-12-08 16:05 KST · antigravity · 쪽지 자동화 이어받기 · 범용 조합 안내 및 마무리 · 완료
+
+**작업 내용**
+- 이전 세션(`2026-12-07`) 쪽지보내기 자동화 작업 다이제스트 정리 및 재개 안내
+- Word 양식 치환·쪽지 붙여넣기 요청에 따라 `cwb/tpl_Messenger.bas`에 `WmcPasteWordBody`·`WmcTestWordNote`를 추가했으나, `corelib.xlam`·`ref_*` 범용성 유지 및 사용자 모듈 직접 조합 원칙에 대한 사용자 결정(`1A`)으로 `git checkout` 원복 완료
+- 사용자 업무 모듈에서 `ref_Word`(`WordOpen` → `WordCopyReplaced` → `WordClose`)와 `ref_Automation`(`SetValueByUIA`·`PasteClipboardByUIA`)을 직접 조합하는 패턴 안내
+- VBE 반영 대상 모듈 4개(`am_Automation.bas`, `am_Word.bas`, `ref_Automation.bas`, `ref_Word.bas`, 모두 버전 `2026-12-07 16:15`) 목록 및 복붙·컴파일 절차 안내
+
+**임시 자료 정리**
+- 이번 세션에서 생성한 임시 자료 없음
+
+**커밋 포함 파일**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\LOG.antigravity.md`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\HANDOFF.antigravity.md`
+
+**커밋 제외 및 보존 사유**
+- `AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 보존함.

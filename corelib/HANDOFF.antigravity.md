@@ -69,3 +69,18 @@
 2. ⬜ **서식 본문 입력 검증**: `SetRichValueByUIA("쪽지보내기", "#rtbCONTENT", Range("..."))` 및 `WordOpen` → `WordCopyReplaced` → `PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")` → `WordClose` 실측 확인
 3. ⬜ **보내기 버튼 요소 조회**: `DumpElementTree("쪽지보내기")` 또는 `DumpElementAtCursor(5)`로 `쪽지보내기` 창의 전송(보내기) 버튼 `AutomationId`/이름 확인
 4. ⬜ **단체 발송 프로시저 통합**: `cwb/tpl_Messenger.bas`에 `ID 검색 → [이동] → :선택 우클릭 → 쪽지보내기 → 제목·서식 본문 입력 → 보내기` 전체 루프 편입 및 검증
+
+## 2026-12-08 16:05 KST · antigravity · 쪽지 자동화 이어받기 및 범용 조합 구조 정리 · 진행 중
+
+**현재 상태 (재개 지점)**
+- ✅ **설계 원칙 확정**: `corelib.xlam`(`am_Word`, `am_Automation`)과 `CWB`(`ref_Word`, `ref_Automation`)는 100% 범용으로 유지하고, Word 양식 치환 → UI 붙여넣기는 사용자가 만드는 업무 모듈에서 `ref_Word`·`ref_Automation`을 직접 조합해 사용하기로 확정 (`tpl_Messenger.bas` 임시 추가분은 원복)
+- ✅ **사용자 VBE 반영 안내 완료**: 반영 대상 모듈 4개(`am_Automation`, `am_Word`, `ref_Automation`, `ref_Word`, 버전 `2026-12-07 16:15`) 전달
+- ⬜ **사용자 실측 테스트 대기**: 사용자가 엑셀 파일에 4개 모듈을 반영·컴파일하고, Word 양식 치환 후 `[쪽지보내기]` 창 붙여넣기 테스트 예정
+
+**결과물·참고 자료 인계**
+- 별도 아티팩트·시안·미디어·외부 참고 자료: 해당 자료 없음
+
+**다음 할 일 (새 세션에서 이어서 진행)**
+1. ⬜ **서식 본문 입력 테스트 결과 확인**: `WordOpen` → `WordCopyReplaced` → `PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")` 실측 결과 확인 (줄바꿈·서식·예약어 치환 정상 여부)
+2. ⬜ **보내기 버튼 요소 조회**: `DumpElementTree("쪽지보내기")` 또는 `DumpElementAtCursor(5)`로 `[쪽지보내기]` 창의 전송(보내기) 버튼 `AutomationId`/이름 확인
+3. ⬜ **단체 발송 흐름 통합**: 사용자 업무 모듈(또는 협의된 위치)에서 `ID 검색 → [이동] → :선택 우클릭 → 쪽지보내기 → 제목·서식 본문 입력 → 보내기` 반복 구조 완성 및 검증
