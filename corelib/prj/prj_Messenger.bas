@@ -1,20 +1,21 @@
-Attribute VB_Name = "tpl_Messenger"
+Attribute VB_Name = "prj_Messenger"
 Option Explicit
-' 버전 : 2026-10-16 16:32 · 신규 - WMC Messenger 자동화
+' 버전 : 2026-12-09 11:15 · prj_ 폴더 분리 및 모듈명 변경 (tpl_Messenger -> prj_Messenger)
 
 ' ┌─────────────────────────────────────────────────────────┐
-' │  tpl_Messenger                                           │
+' │  prj_Messenger                                           │
 ' │  역할 : WMC Messenger 자동화 (실행·로그인·그룹 우클릭 메뉴) │
 ' └─────────────────────────────────────────────────────────┘
 ' ■ 필요 모듈
-'   CWB  : ref_Automation, ref_Credential, tpl_Messenger(이 모듈)
+'   CWB  : ref_Automation, ref_Credential
+'   prj  : prj_Messenger(이 모듈)
 '   xlam : am_Automation, am_Credential + VBE 참조 "UIAutomationClient"
 '
 ' ■ 빠른 사용법 (직접 실행 창 - 인수가 있으면 괄호 필수)
 '   ?WmcOpen                                    ' 실행 → 로그인 → 사용자 목록 준비까지
 '   ?WmcAddFriend("Target")                     ' Target 그룹 우클릭 → 친구추가 (WmcOpen 포함)
 '   ?WmcRunGroupMenu("Target", "쪽지 보내기")   ' 다른 우클릭 메뉴 실행
-'   결과 True = 성공 / False = 실패 → 직접 실행 창의 "am_Automation.…:" / "tpl_Messenger.…:" 줄이 실패 단계
+'   결과 True = 성공 / False = 실패 → 직접 실행 창의 "am_Automation.…:" / "prj_Messenger.…:" 줄이 실패 단계
 '
 ' ■ 로그인 방식 - 아래 WMC_LOGIN_MODE 상수로 선택
 '   "prompt" (기본) : 로그인할 때마다 Windows 자격 증명 입력 창(비밀번호 ● 표시)으로 받음. 어디에도 저장 안 함
@@ -52,7 +53,7 @@ Private Const WMC_LOGIN_WAIT_SEC  As Long = 30                       ' 로그인
 Private Const WMC_MANUAL_WAIT_SEC As Long = 180                      ' "manual" 방식에서 사람이 로그인할 시간
 Private Const WMC_LIST_WAIT_SEC   As Long = 90                       ' 로그인 후 사용자 목록 대기
 
-Private Const PROC As String = "tpl_Messenger."
+Private Const PROC As String = "prj_Messenger."
 
 ' ══════════════════════════════════════════════════════════
 '  실행·로그인

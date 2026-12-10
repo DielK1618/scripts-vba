@@ -84,3 +84,19 @@
 1. ⬜ **서식 본문 입력 테스트 결과 확인**: `WordOpen` → `WordCopyReplaced` → `PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")` 실측 결과 확인 (줄바꿈·서식·예약어 치환 정상 여부)
 2. ⬜ **보내기 버튼 요소 조회**: `DumpElementTree("쪽지보내기")` 또는 `DumpElementAtCursor(5)`로 `[쪽지보내기]` 창의 전송(보내기) 버튼 `AutomationId`/이름 확인
 3. ⬜ **단체 발송 흐름 통합**: 사용자 업무 모듈(또는 협의된 위치)에서 `ID 검색 → [이동] → :선택 우클릭 → 쪽지보내기 → 제목·서식 본문 입력 → 보내기` 반복 구조 완성 및 검증
+
+
+## 2026-12-09 11:15 KST · antigravity · prj_ 폴더 분리 및 prj_Messenger 전환 반영 · 진행 중
+
+**현재 상태 (재개 지점)**
+- ✅ **폴더·접두사 분리 완료**: `corelib/prj/` 폴더를 신설하고 기존 `cwb/tpl_Messenger.bas`를 `prj/prj_Messenger.bas`(버전 `2026-12-09 11:15`)로 이동·변경함. `PROJECT_RULES.md`와 `INDEX.md`에도 `prj_` 규칙 및 신규 모듈 소속 확인 원칙 반영 완료 (모듈 이동·기록 커밋·푸시 완료, `PROJECT_RULES.md`·`INDEX.md`는 기존 타 작업자 미커밋 변경과 섞여 작업 트리에 보존)
+- ⬜ **사용자 VBE 반영 유의**: 기존 엑셀 파일에 `tpl_Messenger`로 들어가 있다면 VBE에서 기존 모듈을 제거한 뒤 `prj_Messenger.bas`로 교체 필요 (나머지 4개 모듈 `am_Automation`, `am_Word`, `ref_Automation`, `ref_Word`는 `2026-12-07 16:15` 버전 유지)
+- ⬜ **사용자 실측 테스트 대기**: Word 양식 치환 → `[쪽지보내기]` 창 붙여넣기 테스트 및 보내기 버튼 요소 조회 대기
+
+**결과물·참고 자료 인계**
+- 별도 아티팩트·시안·미디어·외부 참고 자료: 해당 자료 없음
+
+**다음 할 일 (새 세션에서 이어서 진행)**
+1. ⬜ **서식 본문 입력 테스트 결과 확인**: `WordOpen` → `WordCopyReplaced` → `PasteClipboardByUIA("쪽지보내기", "#rtbCONTENT")` 실측 결과 확인
+2. ⬜ **보내기 버튼 요소 조회**: `DumpElementTree("쪽지보내기")` 또는 `DumpElementAtCursor(5)`로 `[쪽지보내기]` 창의 전송(보내기) 버튼 `AutomationId`/이름 확인
+3. ⬜ **단체 발송 흐름 통합**: 사용자 업무 모듈(또는 `prj_Messenger.bas`)에서 `ID 검색 → [이동] → :선택 우클릭 → 쪽지보내기 → 제목·서식 본문 입력 → 보내기` 반복 구조 완성 및 검증

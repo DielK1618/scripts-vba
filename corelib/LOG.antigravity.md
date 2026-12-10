@@ -175,3 +175,33 @@
 
 **커밋 제외 및 보존 사유**
 - `AGENTS.md`, `corelib/INDEX.md`, `corelib/PROJECT_RULES.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 보존함.
+
+
+## 2026-12-09 11:15 KST · antigravity · prj_ 폴더 분리 및 prj_Messenger 모듈 전환 · 완료
+
+**배경**: `cwb/` 아래 `tpl_` 모듈은 기본 템플릿 공통 골격용으로 유지하고, 메신저 제어처럼 필요한 특정 업무 파일에만 선택적으로 넣는 모듈은 별도 폴더(`prj/`)와 접두사(`prj_`)로 분리하기로 사용자 확정(`1A`).
+
+**변경 및 이동 파일**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\tpl_Messenger.bas` → `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\prj\prj_Messenger.bas` (`git mv` 이동 및 내부 `Attribute VB_Name`, 주석, `PROC` 상수 `prj_Messenger`로 변경, 버전 `2026-12-09 11:15`)
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\PROJECT_RULES.md`: 2절 폴더 구조, 3절 모듈 구성, 4절 네이밍 규칙에 `prj/` 폴더 및 `prj_` 접두사(2026-12-09 신설)와 **신규 모듈 소속 확인 원칙**(2026-12-09 사용자 확정) 반영
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\INDEX.md`: 폴더 구조 요약, `prj_` 모듈 섹션, 모듈 버전 표(`prj_Messenger`, `2026-12-09 11:15`) 갱신
+
+
+## 2026-12-10 14:17 KST · antigravity · 작업 마무리 (prj_ 폴더 분리 커밋·푸시) · 완료
+
+**작업 요약**
+- `corelib/prj/` 폴더 신설 및 `cwb/tpl_Messenger.bas` → `prj/prj_Messenger.bas` 이동·모듈명/버전(`2026-12-09 11:15`) 변경
+- `PROJECT_RULES.md`·`INDEX.md`에 `prj_` 접두사 규칙 및 **신규 모듈 소속 확인 원칙**(2026-12-09 사용자 확정) 반영
+- `prj_Messenger.bas` 프로시저 변경 사항 없음 확인(모듈명·주석·`PROC` 상수만 변경)
+
+**임시 자료 정리**
+- 이번 세션에서 생성한 임시 자료 없음
+
+**커밋 포함 파일**
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\cwb\tpl_Messenger.bas` (이동 삭제)
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\prj\prj_Messenger.bas` (이동 추가)
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\LOG.antigravity.md`
+- `f:\My Drive\DIEL_WORKSPACE\DEVELOPMENT\Git\scripts-vba\corelib\HANDOFF.antigravity.md`
+
+**커밋 제외 및 보존 사유**
+- `AGENTS.md`, `corelib/INDEX.md`, `corelib/CLAUDE.md` → `corelib/PROJECT_RULES.md` 스테이징(`RM`), `corelib/AGENTS.md`, `corelib/CLAUDE.md`: 작업 시작 전부터 타 작업자의 규칙 전환 변경이 섞여 있어 `DEVELOPMENT/WORKSPACE_RULES.md` 원칙에 따라 커밋하지 않고 보존함.
