@@ -121,7 +121,7 @@ VBE 에 붙여 넣은 모듈의 3번째 줄(ThisWorkbook 은 `Option Explicit` �
 | `ref_Table` | `cwb/ref_Table.bas` | 2026-06-16 14:40 |  |
 | `ref_Utils` | `cwb/ref_Utils.bas` | 2026-06-16 14:10 |  |
 | `ref_Word` | `cwb/ref_Word.bas` | 2026-12-07 16:15 | 신규 - am_Word 래퍼 |
-| `prj_Messenger` | `prj/prj_Messenger.bas` | 2026-12-29 16:30 | 없는 아이디 메시지 대기 2초 -> 1초 |
+| `prj_Messenger` | `prj/prj_Messenger.bas` | 2026-12-29 16:50 | 결과를 B열에 기록, 결과가 있는 줄은 건너뛰어 이어서 실행 |
 | `tpl_Path` | `cwb/tpl_Path.bas` | 2026-09-15 14:00 |  |
 | `tpl_Test` | `cwb/tpl_Test.bas` | 2026-09-15 14:00 |  |
 | `현재_통합_문서` | `cwb/현재_통합_문서.cls` | 2026-06-02 15:10 |  |

@@ -1,6 +1,6 @@
 Attribute VB_Name = "prj_Messenger"
 Option Explicit
-' 버전 : 2026-12-29 16:30 · 없는 아이디 메시지 대기 2초 -> 1초
+' 버전 : 2026-12-29 16:50 · 결과를 B열에 기록, 결과가 있는 줄은 건너뛰어 이어서 실행
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  prj_Messenger                                           │
@@ -24,6 +24,9 @@ Option Explicit
 ' ■ 5번 친구추가 단계 준비
 '   활성 시트의 WMC_ID_FIRST_CELL(기본 A1)부터 아래로 아이디를 적어 둔 뒤 ?WmcRun (빈 칸은 건너뜀)
 '   없는 아이디는 건너뛰고 직접 실행 창에 "없는 아이디라 건너뜀 - 아이디 (칸)" 으로 출력
+'   결과는 오른쪽 칸(B열)에 "추가" / "없음". 결과가 이미 있는 줄은 건너뜀
+'   → 중간에 멈추면 그대로 다시 ?WmcRun 하면 결과가 빈 줄부터 이어서 진행 (처음부터 다시 하려면 B열을 지움)
+'   → 머리글 줄은 B열에도 머리글("결과" 등)을 적어 두면 자동으로 건너뜀
 '
 ' ■ 로그인 방식 - 아래 WMC_LOGIN_MODE 상수로 선택
 '   "prompt" (기본) : 로그인할 때마다 입력 창(비밀번호 ● 표시)으로 받음. 어디에도 저장 안 함
@@ -59,7 +62,10 @@ Private Const WMC_LOGIN_WAIT_SEC  As Long = 30                       ' 로그인
 Private Const WMC_MANUAL_WAIT_SEC As Long = 180                      ' "manual" 방식에서 사람이 로그인할 시간
 Private Const WMC_LIST_WAIT_SEC   As Long = 90                       ' 로그인 후 사용자 목록 대기
 Private Const WMC_ID_FIRST_CELL   As String = "A1"                   ' 아이디 목록 첫 칸 (활성 시트, 아래로 이어진 칸까지)
-Private Const WMC_NOTFOUND_TEXT   As String = "Can't find the correct user" ' 없는 아이디 메시지 (앞부분 일치)
+Private Const WMC_RESULT_OFFSET   As Long = 1                        ' 결과 칸 = 아이디 오른쪽 몇 번째 칸 (1 = B열)
+Private Const WMC_RESULT_ADDED    As String = "추가"                 ' 결과 칸에 적을 글자 - 추가함
+Private Const WMC_RESULT_NOTFOUND As String = "없음"                 ' 결과 칸에 적을 글자 - 없는 아이디
+Private Const WMC_NOTFOUND_TEXT  As String = "Can't find the correct user" ' 없는 아이디 메시지 (앞부분 일치)
 Private Const WMC_NOTFOUND_WAIT_SEC As Long = 1                     ' [검색] 후 위 메시지를 기다리는 시간
 Private Const WMC_CONFIRM_TEXT    As String = "*님을 추가하겠습니까*"    ' [친구 추가] 후 확인 창 문구 (* = 아무 글자)
 Private Const WMC_ADDED_TEXT      As String = "*님을 친구로 추가하였습니다*" ' [예] 후 완료 창 문구
@@ -85,6 +91,7 @@ Public Function WmcRun() As Boolean
     Dim strId   As String     ' 지금 처리하는 아이디
     Dim lngAdd  As Long       ' 추가한 수
     Dim lngSkip As Long       ' 없는 아이디라 건너뛴 수
+    Dim lngDone As Long       ' 결과 칸이 이미 차 있어 건너뛴 수 (이어서 실행)
 
     On Error GoTo Fail
 
@@ -156,9 +163,12 @@ Public Function WmcRun() As Boolean
     End With
 
     ' 5-3. 아이디마다 : 입력 → [검색] → (없는 아이디면 [확인] 후 건너뜀) → [친구 추가] → [예] → [확인]
+    '      결과는 바로 오른쪽 칸(B열)에 기록. 결과가 이미 있는 줄은 건너뜀 → 중간에 멈춰도 다시 실행하면 이어서 진행
     For Each rngCell In rngIds.Cells
         strId = Trim$(CStr(rngCell.Value))
-        If Len(strId) > 0 Then
+        If Len(strId) > 0 And Len(CStr(rngCell.Offset(0, WMC_RESULT_OFFSET).Value)) > 0 Then
+            lngDone = lngDone + 1                                   ' 이전 실행에서 처리한 줄 (머리글 줄 포함)
+        ElseIf Len(strId) > 0 Then
             strStep = "5-3. 친구추가 - " & strId & " (" & rngCell.Address(False, False) & ")"
 
             If Not SetValueByUIA(WMC_WINDOW, "#tbFind", strId) Then GoTo Fail
@@ -175,6 +185,7 @@ Public Function WmcRun() As Boolean
                     DoEvents
                 Loop
                 lngSkip = lngSkip + 1
+                rngCell.Offset(0, WMC_RESULT_OFFSET).Value = WMC_RESULT_NOTFOUND
                 Debug.Print PROC & "WmcRun: 없는 아이디라 건너뜀 - " & strId & " (" & rngCell.Address(False, False) & ")"
             Else
                 ' 있는 아이디 → [친구 추가] → "OOO님을 추가하겠습니까 ?" [예(Y)] → "OOO님을 친구로 추가하였습니다." [확인]
@@ -193,6 +204,7 @@ Public Function WmcRun() As Boolean
                     DoEvents
                 Loop
                 lngAdd = lngAdd + 1
+                rngCell.Offset(0, WMC_RESULT_OFFSET).Value = WMC_RESULT_ADDED
             End If
         End If
     Next rngCell
@@ -200,7 +212,7 @@ Public Function WmcRun() As Boolean
     ' 5-4. 친구추가 창 닫기 ([닫기] 버튼이 여러 개라 ID 로 지정)
     strStep = "5-4. 친구추가 창 닫기"
     If Not InvokeByUIA(WMC_WINDOW, "#btnCancel") Then GoTo Fail
-    Debug.Print PROC & "WmcRun: 친구추가 " & lngAdd & "건 / 없는 아이디 " & lngSkip & "건"
+    Debug.Print PROC & "WmcRun: 친구추가 " & lngAdd & "건 / 없는 아이디 " & lngSkip & "건 / 이미 처리되어 건너뜀 " & lngDone & "건"
 
     ' ── 6. 여기에 다음 작업 추가 ───────────────────────────────
     ' strStep = "6. 단계 이름"
