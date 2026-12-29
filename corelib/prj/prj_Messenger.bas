@@ -1,6 +1,6 @@
 Attribute VB_Name = "prj_Messenger"
 Option Explicit
-' 버전 : 2026-12-29 16:05 · 팝업을 띄우는 버튼(검색·친구 추가·예)은 마우스 클릭으로 변경
+' 버전 : 2026-12-29 16:30 · 없는 아이디 메시지 대기 2초 -> 1초
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  prj_Messenger                                           │
@@ -60,7 +60,7 @@ Private Const WMC_MANUAL_WAIT_SEC As Long = 180                      ' "manual" 
 Private Const WMC_LIST_WAIT_SEC   As Long = 90                       ' 로그인 후 사용자 목록 대기
 Private Const WMC_ID_FIRST_CELL   As String = "A1"                   ' 아이디 목록 첫 칸 (활성 시트, 아래로 이어진 칸까지)
 Private Const WMC_NOTFOUND_TEXT   As String = "Can't find the correct user" ' 없는 아이디 메시지 (앞부분 일치)
-Private Const WMC_NOTFOUND_WAIT_SEC As Long = 2                      ' [검색] 후 위 메시지를 기다리는 시간
+Private Const WMC_NOTFOUND_WAIT_SEC As Long = 1                     ' [검색] 후 위 메시지를 기다리는 시간
 Private Const WMC_CONFIRM_TEXT    As String = "*님을 추가하겠습니까*"    ' [친구 추가] 후 확인 창 문구 (* = 아무 글자)
 Private Const WMC_ADDED_TEXT      As String = "*님을 친구로 추가하였습니다*" ' [예] 후 완료 창 문구
 Private Const WMC_POPUP_WAIT_SEC  As Long = 5                        ' 확인·완료 창을 기다리는 시간
