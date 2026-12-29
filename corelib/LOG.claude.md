@@ -174,3 +174,6 @@
 - `prj/prj_Messenger_프로시저_정리.pdf` 신규 (A4 6쪽): WmcRun 에 쓰인 프로시저와 단계 추가용(★)을 1. 파일 실행 / 2. 창·요소 찾기 / 3. 입력·클릭 / 4. 기타로 나누고 인수별 설명·예시를 붙임
 - 만든 방법: HTML(세션 임시 폴더 `wmc_proc.html`) → Chrome 헤드리스 인쇄(A4, 머리글·바닥글 없음). 쪽 크기 595×842pt, 표 잘림·한글 표시를 쪽 그림으로 확인
 - 다른 멤버 검사(DIR-004) 미수행
+## 2026-12-29 15:05 KST · Claude · 프로시저 정리 PDF에 5. 요소 조사 추가 · 완료
+
+- `prj/prj_Messenger_프로시저_정리.pdf` 7쪽으로 갱신: am_Inspect 의 DumpWindows·DumpElementTree·DumpElementAtCursor 와 배열판(ListWindows·GetElementTree·GetElementAtCursor) 인수·출력 열·예시 추가. 쪽 그림으로 확인
