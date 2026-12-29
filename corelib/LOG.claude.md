@@ -157,3 +157,20 @@
 - 전체 모듈 버전 줄 도입 + `INDEX.md` 모듈 버전 표
 - 회사 PC 확인 완료: `DumpWindows`/`DumpElementTree`/`DumpElementAtCursor`, `SelectItemByUIA`, `OpenAppWindow`, `ClickContextMenuByUIA`(마우스 대체로 친구추가 성공)
 - 이 PC 검증(테스트 앱): 로그인 → 목록 대기 → 친구추가 전체 흐름, 자격 증명 저장·읽기·삭제
+
+## 2026-12-29 13:56 KST · Claude · prj_Messenger 한 프로시저(WmcRun)로 재구성 · 진행 중
+
+**배경**: 사용자가 단계를 직접 하나씩 채워 넣은 뒤 마지막에 다시 정리를 맡기기로 함. 이를 위해 흐름을 하나의 프로시저 안 단계별 섹션으로 바꿈(사용자 요청).
+
+**변경**: `prj/prj_Messenger.bas`
+- `WmcOpen`·`WmcAddFriend`·`WmcRunGroupMenu`·`prv_Login`·`prv_WaitLoginClosed`·`WmcHasCredential` → `WmcRun` 하나로 합침 (1. 실행 / 2. 로그인 2-1~2-4 / 3. 목록 대기 / 4. 그룹 메뉴 / 5. 추가 자리)
+- 실패하면 `strStep`(단계 이름)을 직접 실행 창에 출력, 그룹·메뉴는 상수 `WMC_GROUP`·`WMC_MENU`로 옮김
+- `WmcSaveCredential`·`WmcDeleteCredential`은 "stored" 방식용 보조로 유지
+- 이전 본: 세션 임시 폴더 백업, `INDEX.md` 모듈 설명·버전 표 갱신
+
+**다음**: 사용자가 5번 이후 단계를 채우면 최종 정리(필요하면 다시 프로시저 분리). VBE 실행 검증은 미수행.
+## 2026-12-29 14:45 KST · Claude · prj_Messenger 사용 프로시저 정리 PDF · 완료
+
+- `prj/prj_Messenger_프로시저_정리.pdf` 신규 (A4 6쪽): WmcRun 에 쓰인 프로시저와 단계 추가용(★)을 1. 파일 실행 / 2. 창·요소 찾기 / 3. 입력·클릭 / 4. 기타로 나누고 인수별 설명·예시를 붙임
+- 만든 방법: HTML(세션 임시 폴더 `wmc_proc.html`) → Chrome 헤드리스 인쇄(A4, 머리글·바닥글 없음). 쪽 크기 595×842pt, 표 잘림·한글 표시를 쪽 그림으로 확인
+- 다른 멤버 검사(DIR-004) 미수행

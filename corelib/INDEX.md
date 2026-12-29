@@ -79,7 +79,7 @@ cwb_01.xlsm(클라이언트 워크북) 쪽 모듈이다. xlam을 소비하는 �
 
 | 모듈 | 파일 경로 | 역할 |
 |---|---|---|
-| `prj_Messenger` | `prj/prj_Messenger.bas` | WMC Messenger 실행·로그인·그룹 우클릭 메뉴 (`WmcOpen`/`WmcAddFriend`/`WmcRunGroupMenu`) |
+| `prj_Messenger` | `prj/prj_Messenger.bas` | WMC Messenger 실행·로그인·그룹 우클릭 메뉴 (`WmcRun` 한 프로시저, 단계별 섹션) |
 
 ---
 
@@ -121,7 +121,7 @@ VBE 에 붙여 넣은 모듈의 3번째 줄(ThisWorkbook 은 `Option Explicit` �
 | `ref_Table` | `cwb/ref_Table.bas` | 2026-06-16 14:40 |  |
 | `ref_Utils` | `cwb/ref_Utils.bas` | 2026-06-16 14:10 |  |
 | `ref_Word` | `cwb/ref_Word.bas` | 2026-12-07 16:15 | 신규 - am_Word 래퍼 |
-| `prj_Messenger` | `prj/prj_Messenger.bas` | 2026-12-09 11:15 | prj_ 폴더 분리 및 모듈명 변경 (tpl_Messenger -> prj_Messenger) |
+| `prj_Messenger` | `prj/prj_Messenger.bas` | 2026-12-29 13:56 | 하나의 프로시저(WmcRun)로 합치고 단계별 섹션 구분 |
 | `tpl_Path` | `cwb/tpl_Path.bas` | 2026-09-15 14:00 |  |
 | `tpl_Test` | `cwb/tpl_Test.bas` | 2026-09-15 14:00 |  |
 | `현재_통합_문서` | `cwb/현재_통합_문서.cls` | 2026-06-02 15:10 |  |
