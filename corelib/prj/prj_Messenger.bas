@@ -1,6 +1,6 @@
 Attribute VB_Name = "prj_Messenger"
 Option Explicit
-' 버전 : 2026-12-29 13:56 · 하나의 프로시저(WmcRun)로 합치고 단계별 섹션 구분
+' 버전 : 2026-12-29 16:05 · 팝업을 띄우는 버튼(검색·친구 추가·예)은 마우스 클릭으로 변경
 
 ' ┌─────────────────────────────────────────────────────────┐
 ' │  prj_Messenger                                           │
@@ -16,10 +16,14 @@ Option Explicit
 '   결과 True = 성공 / False = 실패 → 직접 실행 창에 "실패 - 단계 이름" 이 찍힘
 '
 ' ■ 단계를 추가하는 방법
-'   WmcRun 안의 "── 5. 여기에 다음 작업 추가 ──" 자리에 아래 두 줄 모양으로 적는다
-'       strStep = "5. 단계 이름"                 ' 실패하면 이 이름이 출력됨
+'   WmcRun 안의 "── 6. 여기에 다음 작업 추가 ──" 자리에 아래 두 줄 모양으로 적는다
+'       strStep = "6. 단계 이름"                 ' 실패하면 이 이름이 출력됨
 '       If Not 할일(...) Then GoTo Fail          ' 실패하면 바로 끝냄
-'   단계가 늘면 6, 7 ... 로 이어 적고, 다 채우면 다시 정리를 맡긴다
+'   단계가 늘면 7, 8 ... 로 이어 적고, 다 채우면 다시 정리를 맡긴다
+'
+' ■ 5번 친구추가 단계 준비
+'   활성 시트의 WMC_ID_FIRST_CELL(기본 A1)부터 아래로 아이디를 적어 둔 뒤 ?WmcRun (빈 칸은 건너뜀)
+'   없는 아이디는 건너뛰고 직접 실행 창에 "없는 아이디라 건너뜀 - 아이디 (칸)" 으로 출력
 '
 ' ■ 로그인 방식 - 아래 WMC_LOGIN_MODE 상수로 선택
 '   "prompt" (기본) : 로그인할 때마다 입력 창(비밀번호 ● 표시)으로 받음. 어디에도 저장 안 함
@@ -31,6 +35,14 @@ Option Explicit
 '   로그인 창 : 제목 "Login" / 입력칸 #teUserID, #tePassword, #txLifeDispNo / 로그인 버튼 #btnLogIn
 '   메인 창   : 제목 "WMC Messenger" / 사용자 탭 트리의 그룹 = TreeItem (이름 "Target (52/212)" 형식)
 '   우클릭 메뉴 : 실제 마우스 우클릭에서만 열림 (KM Link 로 입력을 넘긴 상태에서는 실패할 수 있음, TS-V16)
+'   친구추가 창 (2026-12-29 확인) : 따로 떨어진 창이 아니라 메인 창 안쪽에 들어 있음 → 창 이름은 "WMC Messenger" 로 지정
+'                 아이디 칸 #tbFind / 검색 #btnSearch / 친구 추가 #btnFriendAdd / 닫기 #btnCancel
+'                 없는 아이디 → 메시지 창 "Can't find the correct user. 조건에 맞는 사용자가 없습니다." + [확인]
+'                 있는 아이디 → [친구 추가] → 창 "추가" "OOO님을 추가하겠습니까 ?" [예(Y)]/[아니요(N)]
+'                               → 제목 없는 창 "OOO님을 친구로 추가하였습니다." [확인]  (여기까지가 한 사이클)
+'                 ※ "닫기" 버튼이 여러 개라 친구추가 창 닫기는 #btnCancel 로 지정
+'                 ※ 누르면 팝업이 뜨는 버튼(검색·친구 추가·예)은 InvokeByUIA 가 팝업이 닫힐 때까지 멈춤
+'                   → ClickElementByUIA(마우스 클릭) 사용. 클릭 순간 마우스가 잠깐 움직였다 돌아옴
 
 ' ── 설정 (바꿀 값은 여기만) ────────────────────────────────────
 Private Const WMC_EXE             As String = "C:\Program Files (x86)\WMC\WMC MSG V4\WMC_Msg.exe"
@@ -46,6 +58,12 @@ Private Const WMC_START_WAIT_SEC  As Long = 60                       ' 실행 �
 Private Const WMC_LOGIN_WAIT_SEC  As Long = 30                       ' 로그인 버튼 후 로그인 창이 닫힐 때까지
 Private Const WMC_MANUAL_WAIT_SEC As Long = 180                      ' "manual" 방식에서 사람이 로그인할 시간
 Private Const WMC_LIST_WAIT_SEC   As Long = 90                       ' 로그인 후 사용자 목록 대기
+Private Const WMC_ID_FIRST_CELL   As String = "A1"                   ' 아이디 목록 첫 칸 (활성 시트, 아래로 이어진 칸까지)
+Private Const WMC_NOTFOUND_TEXT   As String = "Can't find the correct user" ' 없는 아이디 메시지 (앞부분 일치)
+Private Const WMC_NOTFOUND_WAIT_SEC As Long = 2                      ' [검색] 후 위 메시지를 기다리는 시간
+Private Const WMC_CONFIRM_TEXT    As String = "*님을 추가하겠습니까*"    ' [친구 추가] 후 확인 창 문구 (* = 아무 글자)
+Private Const WMC_ADDED_TEXT      As String = "*님을 친구로 추가하였습니다*" ' [예] 후 완료 창 문구
+Private Const WMC_POPUP_WAIT_SEC  As Long = 5                        ' 확인·완료 창을 기다리는 시간
 
 Private Const PROC As String = "prj_Messenger."
 
@@ -53,7 +71,7 @@ Private Const PROC As String = "prj_Messenger."
 '  메인 - 이 프로시저 하나로 처음부터 끝까지 실행
 ' ══════════════════════════════════════════════════════════
 
-' 목적   : WMC 실행 → 로그인 → 목록 대기 → 그룹 우클릭 메뉴 → (추가 단계)
+' 목적   : WMC 실행 → 로그인 → 목록 대기 → 그룹 우클릭 메뉴 → 친구추가 반복 → (추가 단계)
 ' 반환   : Boolean - 모든 단계 성공 여부
 ' 예시   : ?WmcRun
 Public Function WmcRun() As Boolean
@@ -62,6 +80,11 @@ Public Function WmcRun() As Boolean
     Dim strNo   As String     ' 로그인 창 세 번째 칸 값
     Dim lngWait As Long       ' 로그인 창이 닫히기를 기다릴 시간(초)
     Dim dtLimit As Date       ' 기다림 마감 시각
+    Dim rngIds  As Range      ' 아이디 목록 칸
+    Dim rngCell As Range      ' 지금 처리하는 아이디 칸
+    Dim strId   As String     ' 지금 처리하는 아이디
+    Dim lngAdd  As Long       ' 추가한 수
+    Dim lngSkip As Long       ' 없는 아이디라 건너뛴 수
 
     On Error GoTo Fail
 
@@ -121,8 +144,66 @@ Public Function WmcRun() As Boolean
     strStep = "4. 그룹 우클릭 메뉴 (" & WMC_GROUP & " / " & WMC_MENU & ")"
     If Not ClickContextMenuByUIA(WMC_WINDOW, WMC_GROUP, WMC_MENU, "TreeItem") Then GoTo Fail
 
-    ' ── 5. 여기에 다음 작업 추가 ───────────────────────────────
-    ' strStep = "5. 단계 이름"
+    ' ── 5. 친구추가 창에서 아이디 목록 차례로 추가 ─────────────────
+    ' 5-1. 친구추가 창이 뜰 때까지 기다리기 (아이디 칸이 보이면 준비 끝)
+    strStep = "5-1. 친구추가 창 대기"
+    If Not WaitElementByUIA(WMC_WINDOW, "#tbFind", 10) Then GoTo Fail
+
+    ' 5-2. 아이디 목록 칸 정하기 (첫 칸부터 아래로 마지막 값이 있는 칸까지)
+    With ActiveSheet
+        Set rngIds = .Range(WMC_ID_FIRST_CELL, _
+                            .Cells(.Rows.Count, .Range(WMC_ID_FIRST_CELL).Column).End(xlUp))
+    End With
+
+    ' 5-3. 아이디마다 : 입력 → [검색] → (없는 아이디면 [확인] 후 건너뜀) → [친구 추가] → [예] → [확인]
+    For Each rngCell In rngIds.Cells
+        strId = Trim$(CStr(rngCell.Value))
+        If Len(strId) > 0 Then
+            strStep = "5-3. 친구추가 - " & strId & " (" & rngCell.Address(False, False) & ")"
+
+            If Not SetValueByUIA(WMC_WINDOW, "#tbFind", strId) Then GoTo Fail
+            ' ※ 누르면 팝업이 뜨는 버튼은 ClickElementByUIA(마우스 클릭) 사용
+            '   InvokeByUIA 는 그 팝업이 닫힐 때까지 돌아오지 않아 매크로가 멈춤 (2026-12-29 추가 창에서 멈춤 발생)
+            If Not ClickElementByUIA(WMC_WINDOW, "#btnSearch") Then GoTo Fail
+
+            If WaitElementByUIA(WMC_WINDOW, WMC_NOTFOUND_TEXT, WMC_NOTFOUND_WAIT_SEC) Then
+                ' 없는 아이디 → 메시지 창 [확인] 누르고 닫힐 때까지 잠깐 기다림
+                If Not InvokeByUIA(WMC_WINDOW, "확인", "Button") Then GoTo Fail
+                dtLimit = Now + TimeSerial(0, 0, 3)
+                Do While WaitElementByUIA(WMC_WINDOW, WMC_NOTFOUND_TEXT, 0)
+                    If Now > dtLimit Then GoTo Fail
+                    DoEvents
+                Loop
+                lngSkip = lngSkip + 1
+                Debug.Print PROC & "WmcRun: 없는 아이디라 건너뜀 - " & strId & " (" & rngCell.Address(False, False) & ")"
+            Else
+                ' 있는 아이디 → [친구 추가] → "OOO님을 추가하겠습니까 ?" [예(Y)] → "OOO님을 친구로 추가하였습니다." [확인]
+                If Not ClickElementByUIA(WMC_WINDOW, "#btnFriendAdd") Then GoTo Fail
+
+                strStep = "5-3. 추가 확인 창 [예] - " & strId
+                If Not WaitElementByUIA(WMC_WINDOW, WMC_CONFIRM_TEXT, WMC_POPUP_WAIT_SEC) Then GoTo Fail
+                If Not ClickElementByUIA(WMC_WINDOW, "예(Y)", "Button") Then GoTo Fail
+
+                strStep = "5-3. 추가 완료 창 [확인] - " & strId
+                If Not WaitElementByUIA(WMC_WINDOW, WMC_ADDED_TEXT, WMC_POPUP_WAIT_SEC) Then GoTo Fail
+                If Not InvokeByUIA(WMC_WINDOW, "확인", "Button") Then GoTo Fail
+                dtLimit = Now + TimeSerial(0, 0, 3)
+                Do While WaitElementByUIA(WMC_WINDOW, WMC_ADDED_TEXT, 0)
+                    If Now > dtLimit Then GoTo Fail
+                    DoEvents
+                Loop
+                lngAdd = lngAdd + 1
+            End If
+        End If
+    Next rngCell
+
+    ' 5-4. 친구추가 창 닫기 ([닫기] 버튼이 여러 개라 ID 로 지정)
+    strStep = "5-4. 친구추가 창 닫기"
+    If Not InvokeByUIA(WMC_WINDOW, "#btnCancel") Then GoTo Fail
+    Debug.Print PROC & "WmcRun: 친구추가 " & lngAdd & "건 / 없는 아이디 " & lngSkip & "건"
+
+    ' ── 6. 여기에 다음 작업 추가 ───────────────────────────────
+    ' strStep = "6. 단계 이름"
     ' If Not 할일(...) Then GoTo Fail
 
 
@@ -146,8 +227,8 @@ Public Sub WmcSaveCredential()
     Dim vntCred As Variant
 
     vntCred = PromptCredential("WMC Messenger 로그인 정보 저장", _
-                               "저장할 WMC Messenger 아이디와 비밀번호를 입력하세요." & vbCrLf & _
-                               "(Windows 자격 증명 관리자에 '" & WMC_CRED_TARGET & "' 이름으로 저장)")
+                            "저장할 WMC Messenger 아이디와 비밀번호를 입력하세요." & vbCrLf & _
+                            "(Windows 자격 증명 관리자에 '" & WMC_CRED_TARGET & "' 이름으로 저장)")
     If Not IsArray(vntCred) Then Exit Sub
 
     If SaveCredential(WMC_CRED_TARGET, vntCred(0), vntCred(1)) Then

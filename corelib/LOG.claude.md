@@ -177,3 +177,23 @@
 ## 2026-12-29 15:05 KST · Claude · 프로시저 정리 PDF에 5. 요소 조사 추가 · 완료
 
 - `prj/prj_Messenger_프로시저_정리.pdf` 7쪽으로 갱신: am_Inspect 의 DumpWindows·DumpElementTree·DumpElementAtCursor 와 배열판(ListWindows·GetElementTree·GetElementAtCursor) 인수·출력 열·예시 추가. 쪽 그림으로 확인
+
+## 2026-12-29 15:26 KST · Claude · prj_Messenger 5. 친구추가 반복 단계 작성 · 진행 중
+
+- 사용자가 확인한 화면 구조(친구추가 창·없는 아이디 메시지 창이 메인 창 안쪽에 들어 있음)로 5번 작성: #tbFind 입력 → #btnSearch → 메시지 창이 뜨면 [확인] 후 건너뜀, 아니면 #btnFriendAdd → 끝나면 #btnCancel
+- 상수 WMC_ID_FIRST_CELL·WMC_NOTFOUND_TEXT·WMC_NOTFOUND_WAIT_SEC 추가, 다음 작업 자리는 6번으로 이동. VBE 실행 검증 미수행(회사 PC)
+
+## 2026-12-29 15:45 KST · Claude · prj_Messenger 5번 친구 추가 확인·완료 창 처리 · 진행 중
+
+- [친구 추가] 뒤 확인 창("OOO님을 추가하겠습니까 ?" [예(Y)])과 완료 창("OOO님을 친구로 추가하였습니다." [확인]) 처리 추가 (사용자 DumpElementTree 결과 기준). 상수 WMC_CONFIRM_TEXT·WMC_ADDED_TEXT·WMC_POPUP_WAIT_SEC
+- 파일 전체가 4칸 들여쓰기된 상태(편집기 자동 정렬 추정, Attribute 줄까지)를 발견해 맨 앞 4칸만 제거. VBE 실행 검증 미수행
+
+## 2026-12-29 16:05 KST · Claude · prj_Messenger 추가 창 [예]에서 멈춤 대응 · 진행 중
+
+- 증상(사용자): [친구 추가] 뒤 추가 창에서 [예]를 누르지 않고 멈춤
+- 원인 추정: InvokeByUIA(UI Automation Invoke)는 누른 버튼이 띄운 모달 팝업이 닫힐 때까지 돌아오지 않음 → #btnFriendAdd Invoke 에서 대기. 직접 실행 창 출력은 받지 못해 미확정
+- 조치: #btnSearch·#btnFriendAdd·예(Y) 를 ClickElementByUIA(마우스 클릭, 바로 돌아옴)로 변경. 근본 대책 후보: am_Automation 에 기다리지 않는 누르기(PostMessage BM_CLICK) 추가 - 사용자와 협의 전
+
+## 2026-12-29 16:20 KST · Claude · prj_Messenger 5번 친구추가 반복 · 완료(사용자 확인)
+
+- 사용자 회사 PC 실행 결과: 마우스 클릭 변경 뒤 "일단 되는 거 같다" (대기 시간이 긺). 이미 친구인 아이디 처리·대기 단축은 미확인
